@@ -210,20 +210,36 @@ export async function aracKayitFormu(aracId, tur, kayitId, { detaydan = false } 
 }
 
 // ── Esnaf ───────────────────────────────────────────────────────────────────
-export async function esnafFormu(id, { detaydan = false } = {}) {
+// yeniOlunca(id): yeni esnaf eklenince çağrılır (masaüstündeki gibi eklenen esnaf seçili kalır).
+export async function esnafFormu(id, { detaydan = false, yeniOlunca } = {}) {
   const k = id ? await veri.hamKayit("esnaflar", id) : null;
   formAc({
-    baslik: k ? mb("kayit_duzenle") : mb("esnaf_yeni_ekle"), deger: k || {},
-    alanlar: [{ ad: "isim", etiket: me("esnaf_adi_gir"), zorunlu: true, buyuk: true }],
+    baslik: k ? me("esnaf_duzenle") : mb("esnaf_yeni_ekle"), deger: k || {},
+    alanlar: [{ ad: "isim", etiket: me("esnaf_adi_gir"), zorunlu: true }],
     kaydet: async (g) => {
       const tumu = await veri.esnaflar();
-      if (tumu.some((e) => e.id !== id && e.isim.toLocaleLowerCase("tr") === g.isim.toLocaleLowerCase("tr"))) throw new Error("Bu isimde bir esnaf zaten var.");
-      await veri.kayitKaydet("esnaflar", id, (v) => ({ islemler: [], ...v, isim: g.isim }));
+      if (tumu.some((e) => e.id !== id && e.isim.toLocaleLowerCase("tr") === g.isim.toLocaleLowerCase("tr"))) throw new Error(mb("esnaf_zaten_var"));
+      const kayit = await veri.kayitKaydet("esnaflar", id, (v) => ({ islemler: [], ...v, isim: g.isim }));
+      if (!id && yeniOlunca) yeniOlunca(kayit.id);
       await sonra();
     },
     sil: k && (async () => { await veri.kayitSil("esnaflar", id); await sonra(detaydan); }),
-    silMesaj: "Bu esnaf ve tüm işlemleri silinsin mi?",
+    silMesaj: mb("secili_esnafi_sil_emin"),
   });
+}
+
+// Esnaf düğmesi: onay sorulur, esnaf ve tüm işlemleri silinir.
+export async function esnafSil(id) {
+  if (!(await onayAc("Silinsin mi?", mb("secili_esnafi_sil_emin")))) return false;
+  try {
+    await veri.kayitSil("esnaflar", id);
+  } catch (e) {
+    toast(e.message, "hata");
+    return false;
+  }
+  toast(mb("msg_esnaf_silindi"), "basari");
+  await sonra();
+  return true;
 }
 
 // Masaüstüyle aynı: işlemde toplam = tutar + işçilik; ödemede tutar 0, toplam ödenen tutardır.
@@ -232,20 +248,24 @@ export async function esnafIslemFormu(esnafId, islemId, { odeme = false } = {}) 
   const eski = islemId ? (e.islemler || []).find((x) => x.id === islemId) : null;
   const odemeMi = eski ? Boolean(eski.is_odeme) : odeme;
   const araclar = tekil((await veri.araclar()).map((a) => a.plaka));
-  const deger = eski ? { ...eski, tutar: odemeMi ? eski.toplam : eski.tutar, plaka: eski.plaka === "-" ? "" : eski.plaka } : {};
+  // Masaüstü düzenlemede işlem tipi ile açıklamayı tek alanda birleştirir
+  const aciklama = eski ? (odemeMi ? eski.aciklama : [eski.islem_tipi, eski.aciklama].filter((x) => x && String(x).trim()).join(" ")) : "";
+  const deger = eski ? { ...eski, aciklama, tutar: odemeMi ? eski.toplam : eski.tutar, plaka: eski.plaka === "-" ? "" : eski.plaka } : {};
   formAc({
     baslik: `${eski ? mb("kayit_duzenle") : odemeMi ? mb("esnaf_odeme_yap") : mb("esnaf_islem_ekle")} · ${e.isim}`, deger,
     alanlar: [
-      { ad: "tarih", etiket: "Tarih", tur: "tarih", zorunlu: true, bugun: true },
-      ...(odemeMi ? [] : [{ ad: "plaka", etiket: "Plaka", buyuk: true, liste: araclar }]),
-      { ad: "aciklama", etiket: "Açıklama", tur: "uzun", varsayilan: odemeMi ? "Nakit/EFT Ödeme" : "" },
-      { ad: "tutar", etiket: odemeMi ? me("hr_odenen") : "Tutar", tur: "para", zorunlu: true, zorunluPozitif: true },
-      ...(odemeMi ? [] : [{ ad: "iscilik", etiket: "İşçilik", tur: "para" }]),
+      { ad: "tarih", etiket: me("hr_tarih"), tur: "tarih", zorunlu: true, bugun: true },
+      ...(odemeMi ? [] : [{ ad: "plaka", etiket: me("hr_plaka"), buyuk: true, liste: araclar, yerTutucu: mb("plaka_sec_veya_yaz") }]),
+      { ad: "aciklama", etiket: odemeMi ? me("hr_aciklama") : me("hr_islem_aciklama"), tur: "uzun", varsayilan: odemeMi ? mb("esnaf_odeme_aciklama_def") : "" },
+      { ad: "tutar", etiket: odemeMi ? me("hr_odenen") : me("hr_parca_tutar"), tur: "para" },
+      ...(odemeMi ? [] : [{ ad: "iscilik", etiket: me("hr_iscilik"), tur: "para" }]),
     ],
     kaydet: async (g) => {
       const iscilik = odemeMi ? 0 : g.iscilik;
-      const kayit = { plaka: odemeMi ? "-" : g.plaka || "-", tarih: g.tarih, tutar: odemeMi ? 0 : g.tutar, toplam: yuvarla(odemeMi ? g.tutar : g.tutar + iscilik),
-        iscilik, aciklama: g.aciklama, is_odeme: odemeMi, islem_tipi: odemeMi ? "Ödeme" : "" };
+      const toplam = yuvarla(odemeMi ? g.tutar : g.tutar + iscilik);
+      if (!toplam) throw new Error(mb("gecersiz_tutar"));
+      const kayit = { plaka: odemeMi ? "-" : g.plaka || "-", tarih: g.tarih, tutar: odemeMi ? 0 : g.tutar, toplam,
+        iscilik, aciklama: g.aciklama, is_odeme: odemeMi, islem_tipi: odemeMi ? mb("hr_odeme") : "" };
       await veri.kayitKaydet("esnaflar", esnafId, (v) => {
         const liste = Array.isArray(v.islemler) ? v.islemler : (v.islemler = []);
         const i = eski ? liste.findIndex((x) => x.id === islemId) : -1;
@@ -259,7 +279,7 @@ export async function esnafIslemFormu(esnafId, islemId, { odeme = false } = {}) 
       await veri.kayitKaydet("esnaflar", esnafId, (v) => { v.islemler = (v.islemler || []).filter((x) => x.id !== islemId); return v; });
       await sonra();
     }),
-    silMesaj: "Bu işlem silinsin mi?",
+    silMesaj: mb("sil_onay"),
   });
 }
 

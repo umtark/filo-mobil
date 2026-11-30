@@ -194,6 +194,16 @@ body.detay-acik { overflow: hidden; }
 .satir-sag.kehribar .satir-tutar { color: var(--kehribar); }
 .satir-sag.yesil .satir-tutar { color: var(--yesil); }
 .satir-sag .satir-alt { color: var(--soluk); }
+.satir-sag .satir-alt.kirmizi { color: var(--kirmizi); font-weight: 600; }
+.satir-sag .satir-alt.yesil { color: var(--yesil); font-weight: 600; }
+/* Esnaf Defteri özet kartları: masaüstündeki gibi sol kenarda durum rengi */
+.esn-kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.esn-kpi-grid > :last-child { grid-column: 1 / -1; }
+.esn-kpi { border-left: 4px solid var(--durum, var(--cizgi)); }
+.esn-kpi.kirmizi { --durum: var(--kirmizi); }
+.esn-kpi.yesil { --durum: var(--yesil); }
+.esn-kpi.kehribar { --durum: var(--kehribar); }
+.esn-kpi .kart-etiket, .esn-kpi .soluk { color: var(--soluk); }
 .satir-ok { color: var(--soluk); flex: none; display: flex; }
 
 .bilgi { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--cizgi); }
@@ -372,6 +382,7 @@ body.detay-acik { overflow: hidden; }
 .menu-kutu:active { filter: brightness(.94); }
 .menu-kullanici { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--cizgi); text-align: center; }
 .iki-sutun { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.iki-sutun > .alan, input[type="date"].girdi { min-width: 0; }
 select.girdi { appearance: auto; }
 /* ── Animasyonlu onay kutusu ve şifre gözü (masaüstüyle aynı kareler / ikonlar) ── */
 .onay-dugme { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--yazi); font-size: 14px; text-align: start; }

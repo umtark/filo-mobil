@@ -1,7 +1,9 @@
 // Masaüstündeki PDF/Excel çıktılarının birebir karşılığı olan muhasebe raporları: fatura, esnaf, akaryakıt.
 // Her fonksiyon (ctx, veri) alır; ctx = { belge, ust, donem, firma, sec } (PDF) ya da { donem, firma, sec } (Excel). Veri yoksa Error fırlatır.
 import { sayiTr, tl, gg, matris, genislikler, toplamla, tarihSirasi } from "./cikti_yardim.js";
+import { etiket as me } from "./metin.js";
 
+const p2 = (n) => String(n).padStart(2, "0");
 const YOK = "Dışa aktarılacak kayıt yok.";
 const sirala = (a, b) => String(a ?? "").localeCompare(String(b ?? ""), "tr", { sensitivity: "base" });
 const bitisTarihi = (donem) => (donem.ay ? new Date(Number(donem.ay.slice(0, 4)), Number(donem.ay.slice(5, 7)), 0, 23, 59, 59) : null);
@@ -126,17 +128,22 @@ export function faturaXlsx(ctx, liste) {
 }
 
 // ════════════════════════════ ESNAF ════════════════════════════
-// Bir esnafın işlemleri: kronolojik yürüyen bakiye (borç +, ödeme −), dönem süzgeci, en yeni üstte.
-function esnafSatirlari(e, donem) {
-  const kro = e.islemler.map((i, idx) => ({ ...i, idx })).sort((a, b) => tarihSirasi(a, b) || b.idx - a.idx);
+// Bir esnafın işlemleri: kronolojik yürüyen bakiye (borç +, ödeme −), dönem ve ekran süzgeci, en yeni üstte.
+// ctx.esnafSuzgec (ekrandaki tarih aralığı ve işlem tipi): işlem tipi her zaman, tarih aralığı yalnızca "Tüm Kayıtlar" seçiliyken uygulanır (masaüstüyle aynı).
+function esnafSatirlari(e, ctx) {
+  const donem = ctx.donem, suz = ctx.esnafSuzgec || {};
+  const kro = e.islemler.map((i, idx) => ({ ...i, idx })).sort((a, b) => tarihSirasi(a, b) || a.idx - b.idx);
   const bitis = bitisTarihi(donem);
+  const iso = (t) => `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`;
+  const icinde = (t) => (donem.ay ? donem.icinde(t) : !t || ((!suz.bas || iso(t) >= suz.bas) && (!suz.bit || iso(t) <= suz.bit)));
   let bak = 0, kalan = 0;
   const hepsi = kro.map((i) => {
     bak += i.odeme ? -i.toplam : i.toplam;
     if (!bitis || (i.tarih && i.tarih <= bitis)) kalan = bak;
     return { ...i, bakiye: bak };
   });
-  const satirlar = hepsi.filter((i) => donem.icinde(i.tarih)).reverse();
+  const satirlar = hepsi.filter((i) => icinde(i.tarih) && !(suz.tip === "islem" && i.odeme) && !(suz.tip === "odeme" && !i.odeme))
+    .sort((a, b) => tarihSirasi(b, a) || a.idx - b.idx);
   const borclar = satirlar.filter((i) => !i.odeme);
   return {
     satirlar,
@@ -146,6 +153,16 @@ function esnafSatirlari(e, donem) {
       parca: toplamla(borclar, (i) => i.parca), iscilik: toplamla(borclar, (i) => i.iscilik),
     },
   };
+}
+
+// PDF'teki "Dönem" satırı: seçilen dönem (Tüm Kayıtlar ise ekrandaki tarih aralığı) ve işlem tipi süzgeci.
+function donemMetni(ctx) {
+  const suz = ctx.esnafSuzgec || {};
+  const tr = (s) => (s ? s.split("-").reverse().join(".") : "");
+  let aralik = ctx.donem.etiket;
+  if (!ctx.donem.ay && (suz.bas || suz.bit)) aralik = `${tr(suz.bas) || "…"} - ${tr(suz.bit) || "…"}`;
+  const tip = suz.tip === "islem" ? `  |  ${me("esnaf_filter_sadece_islem")}` : suz.tip === "odeme" ? `  |  ${me("esnaf_filter_sadece_odeme")}` : "";
+  return `Dönem: ${aralik}${tip}`;
 }
 
 const kalanRenk = (k) => (k > 0.005 ? "#dc2626" : k < -0.005 ? "#059669" : "#64748b");
@@ -160,8 +177,8 @@ function ibareKutusu(b, kalan, toplu) {
 const islemAciklama = (i) => [i.tip, i.aciklama].filter((x) => x && String(x).trim()).join(" - ").trim() || (i.odeme ? "Ödeme" : "");
 
 function esnafBolumu(ctx, e) {
-  const b = ctx.belge, { satirlar, ozet } = esnafSatirlari(e, ctx.donem);
-  b.paragraf(`Dönem: ${ctx.donem.etiket}`, { boyut: 10, kalin: true, renk: "#334155", sonrasi: 6 });
+  const b = ctx.belge, { satirlar, ozet } = esnafSatirlari(e, ctx);
+  b.paragraf(donemMetni(ctx), { boyut: 10, kalin: true, renk: "#334155", sonrasi: 6 });
   b.tablo({
     boyut: 10, baslikArka: "#334155", zebra: ["#f0f9ff", "#f0f9ff"],
     sutunlar: [{ b: "İşlem Sayısı", a: 16 }, { b: "Toplam Borç (Faturalar)", a: 28 }, { b: "Toplam Ödeme", a: 28 }, { b: "Güncel Kalan Bakiye", a: 28 }],
@@ -183,18 +200,18 @@ function esnafBolumu(ctx, e) {
 }
 
 export function esnafPdf(ctx, e) {
-  if (!esnafSatirlari(e, ctx.donem).satirlar.length) throw new Error(YOK);
+  if (!esnafSatirlari(e, ctx).satirlar.length) throw new Error(YOK);
   ctx.ust(ctx.firma ? `${ctx.firma} — ${e.isim}` : e.isim, { donem: false, firma: false });
   esnafBolumu(ctx, e);
 }
 
 export function esnaflarPdf(ctx, esnaflar) {
-  const hepsi = esnaflar.map((e) => ({ e, ...esnafSatirlari(e, ctx.donem) })).filter((x) => x.satirlar.length);
+  const hepsi = esnaflar.map((e) => ({ e, ...esnafSatirlari(e, ctx) })).filter((x) => x.satirlar.length);
   if (!hepsi.length) throw new Error(YOK);
   const b = ctx.belge;
   ctx.ust(ctx.firma ? `${ctx.firma} — Esnaf Raporu` : "Esnaf Raporu", { donem: false, firma: false });
   b.paragraf("Genel Özet — Tüm Esnaflar", { boyut: 14, kalin: true, sonrasi: 4 });
-  b.paragraf(`Dönem: ${ctx.donem.etiket}`, { boyut: 10, kalin: true, renk: "#334155", sonrasi: 6 });
+  b.paragraf(donemMetni(ctx), { boyut: 10, kalin: true, renk: "#334155", sonrasi: 6 });
   const toplamKalan = toplamla(hepsi, (x) => x.ozet.kalan);
   ibareKutusu(b, toplamKalan, true);
   const sirali = [...hepsi].sort((a, c) => Math.abs(c.ozet.kalan) - Math.abs(a.ozet.kalan));
@@ -214,7 +231,7 @@ export function esnaflarPdf(ctx, esnaflar) {
 }
 
 function esnafSayfasi(ctx, e, ad) {
-  const { satirlar, ozet } = esnafSatirlari(e, ctx.donem);
+  const { satirlar, ozet } = esnafSatirlari(e, ctx);
   const m = matris(), birlestir = [];
   let r = 1;
   if (ctx.firma) { m.koy(1, 1, { v: ctx.firma, b: true, boyut: 14, hiza: "orta" }); birlestir.push([1, 1, 1, 6]); r = 3; }
@@ -246,12 +263,12 @@ function esnafSayfasi(ctx, e, ad) {
 }
 
 export function esnafXlsx(ctx, e) {
-  if (!esnafSatirlari(e, ctx.donem).satirlar.length) throw new Error(YOK);
+  if (!esnafSatirlari(e, ctx).satirlar.length) throw new Error(YOK);
   return [esnafSayfasi(ctx, e, sayfaAdi(e.isim, new Set()))];
 }
 
 export function esnaflarXlsx(ctx, esnaflar) {
-  const hepsi = esnaflar.map((e) => ({ e, ...esnafSatirlari(e, ctx.donem) })).filter((x) => x.satirlar.length);
+  const hepsi = esnaflar.map((e) => ({ e, ...esnafSatirlari(e, ctx) })).filter((x) => x.satirlar.length);
   if (!hepsi.length) throw new Error(YOK);
   const kullanilan = new Set(["genel özet"]);
   const m = matris();

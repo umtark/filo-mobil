@@ -1,16 +1,18 @@
-// Fatura Yönetimi, Esnaf Defteri ve Akaryakıt ekranları. Bu ilk sürümde yalnızca görüntüleme.
-import { h, kart, satir, bilgiSatiri, cipler, segment, aramaKutusu, ayCubugu, sayfalamali, bosDurum, detayAc } from "../ui.js";
+// Fatura Yönetimi, Esnaf Defteri ve Akaryakıt ekranları.
+import { h, kart, satir, bilgiSatiri, cipler, segment, aramaKutusu, ayCubugu, sayfalamali, bosDurum, detayAc, detayYenile, ikon, toast } from "../ui.js";
 import * as veri from "../veri.js";
-import { aylaraGore } from "../hesap.js";
+import { aylaraGore, yurumeBakiyeleri } from "../hesap.js";
 import { ekleDugmesi, islemDugmeleri } from "../form.js";
 import * as duz from "../duzenle.js";
 import { iceAktarDugmesi } from "../ice_aktar.js";
 import { ciktiDugmeleri } from "../cikti.js";
 import { faturaPdf, faturaXlsx, esnafPdf, esnafXlsx, esnaflarPdf, esnaflarXlsx, petrolPdf, petrolXlsx } from "../cikti_muhasebe.js";
 import { baslik as mb, etiket as me, duz as md } from "../metin.js";
-import { para, paraKesin, sayiYaz, tarihYaz, tarihKisa, ayAdi, ayAnahtari, bugun, eslesir, sirala } from "../bicim.js";
+import { para, paraKesin, sayiYaz, tarihYaz, tarihKisa, ayAdi, ayAnahtari, bugun, eslesir, sirala, isoTarih } from "../bicim.js";
 
-const durum = { fatura: { arama: "", tip: "hepsi" }, esnaf: { arama: "" }, petrol: { arama: "", ay: null } };
+// Esnaf süzgeci masaüstü gibi yılbaşından yılsonuna açılır; tarih kutuları boşaltılırsa sınır kalkar.
+const buYil = new Date().getFullYear();
+const durum = { fatura: { arama: "", tip: "hepsi" }, esnaf: { arama: "", secili: "", bas: `${buYil}-01-01`, bit: `${buYil}-12-31`, tip: "hepsi" }, petrol: { arama: "", ay: null } };
 
 // Masaüstündeki gibi her modül kendi ekranıdır: Fatura Yönetimi, Esnaf Defteri, Akaryakıt.
 export const faturaSayfasi = async (alt = "tum") => h("div", { class: "sayfa" }, await faturaEkrani(alt));
@@ -93,56 +95,129 @@ async function faturaDetay(id) {
 }
 
 // ── Esnaf ───────────────────────────────────────────────────────────────────
+// Masaüstündeki Esnaf Yönetim Paneli'nin aynısı tek ekranda: esnaf seçimi (boşken "Tümü"), İşlem/Ödeme/Esnaf düğmeleri, üç özet kartı,
+// tarih aralığı ve işlem tipi süzgeci, "Kalan Borç" (yürüyen bakiye) sütunlu işlem listesi, Excel / PDF / Tüm Esnafların PDF'i.
 async function esnafEkrani() {
-  const liste = (await veri.esnaflar()).slice().sort((a, b) => b.bakiye - a.bakiye || sirala(a.isim, b.isim));
+  const liste = (await veri.esnaflar()).slice().sort((a, b) => sirala(a.isim, b.isim));
   const d = durum.esnaf;
-  const sonuc = h("div");
-  const borc = liste.reduce((t, e) => t + Math.max(0, e.bakiye), 0);
+  const yaz = veri.yazabilir("esnaf");
+  if (d.secili && !liste.some((e) => e.id === d.secili)) d.secili = "";
+  const secili = () => liste.find((e) => e.id === d.secili) || null;
+  const kalanTonu = (k) => (k > 0.005 ? "kirmizi" : k < -0.005 ? "yesil" : "kehribar");
+  const bakiyeMetni = (e) => `${e.isim} — ${paraKesin(Math.abs(e.bakiye))} (${me(e.bakiye > 0.005 ? "esnaf_pdf_durum_borclu" : e.bakiye < -0.005 ? "esnaf_pdf_durum_alacakli" : "esnaf_pdf_durum_kapali")})`;
+
+  // ── Esnaf seçimi: arama kutusu aşağıdaki listeyi daraltır, seçili esnaf listede kalır ──
+  const sec = h("select", { class: "girdi", "aria-label": me("esnaf_sec_lbl"), onchange: () => { d.secili = sec.value; guncelle(); } });
+  function secenekleriDoldur() {
+    const g = liste.filter((e) => e.id === d.secili || !d.arama || eslesir(e.isim, d.arama));
+    sec.replaceChildren(h("option", { value: "" }, mb("esnaf_filter_tumu")), ...g.map((e) => h("option", { value: e.id }, bakiyeMetni(e))));
+    sec.value = d.secili;
+  }
+  secenekleriDoldur();
+
+  // ── Süzgeç: tarih aralığı + işlem tipi (boş tarih = sınırsız) ──
+  const tarihGirdisi = (alan, etiket) => {
+    const g = h("input", { class: "girdi", type: "date", value: d[alan], "aria-label": etiket, onchange: () => { d[alan] = g.value; guncelle(); } });
+    return h("label", { class: "alan" }, h("span", {}, etiket), g);
+  };
+  const tipKap = h("div");
+  const tipCiz = () => tipKap.replaceChildren(segment([["hepsi", mb("esnaf_filter_tumu")], ["islem", mb("esnaf_filter_sadece_islem")], ["odeme", mb("esnaf_filter_sadece_odeme")]], d.tip,
+    (k) => { d.tip = k; tipCiz(); guncelle(); }));
+  tipCiz();
+
+  const ust = h("div", { class: "form" });
+  const alt = h("div", { class: "form" });
+  const doldur = (kap, ...cocuklar) => kap.replaceChildren(...cocuklar.filter(Boolean));
+
+  function islemAc(odeme) {
+    const e = secili();
+    if (!e) return toast(mb("esnaf_secin"), "hata");
+    duz.esnafIslemFormu(e.id, null, { odeme });
+  }
+
+  function satirlar(e) {
+    const sonuc = [];
+    for (const es of e ? [e] : liste) {
+      const bakiyeler = yurumeBakiyeleri(es.islemler);
+      for (const i of es.islemler) {
+        if ((d.tip === "islem" && i.odeme) || (d.tip === "odeme" && !i.odeme)) continue;
+        const gun = i.tarih ? isoTarih(i.tarih) : "";
+        if (gun && ((d.bas && gun < d.bas) || (d.bit && gun > d.bit))) continue;
+        sonuc.push({ i, es, kalan: bakiyeler.get(i) });
+      }
+    }
+    return sonuc.sort((a, b) => (b.i.tarih ? b.i.tarih.getTime() : 0) - (a.i.tarih ? a.i.tarih.getTime() : 0));
+  }
 
   function guncelle() {
-    const g = liste.filter((e) => !d.arama || eslesir(e.isim, d.arama));
-    sonuc.replaceChildren(g.length ? h("div", { class: "liste" }, g.map(esnafSatiri)) : bosDurum("Esnaf bulunamadı."));
+    secenekleriDoldur();
+    const e = secili();
+    const kart3 = (etiket, deger, ton, not) => h("section", { class: `kart esn-kpi ${ton}` }, h("p", { class: "kart-etiket" }, etiket), h("p", { class: "buyuk-sayi baslik" }, deger), not && h("p", { class: "soluk" }, not));
+    doldur(ust,
+      yaz && h("div", { class: "iki-sutun" },
+        h("button", { class: "dugme birincil", type: "button", onclick: () => islemAc(false) }, mb("esnaf_islem_ekle")),
+        h("button", { class: "dugme birincil", type: "button", onclick: () => islemAc(true) }, mb("esnaf_odeme_yap"))),
+      yaz && ekleDugmesi(mb("esnaf_yeni_ekle"), () => duz.esnafFormu(null, { yeniOlunca: (id) => { d.secili = id; } })),
+      yaz && e && islemDugmeleri({ duzenle: () => duz.esnafFormu(e.id), sil: () => duz.esnafSil(e.id) }),
+      h("div", { class: "esn-kpi-grid" },
+        kart3(mb("esnaf_dash_toplam_islem"), e ? paraKesin(e.borc) : "-", "kirmizi"),
+        kart3(mb("esnaf_dash_toplam_odeme"), e ? paraKesin(e.odenen) : "-", "yesil"),
+        kart3(mb("esnaf_dash_kalan_bakiye"), e ? paraKesin(Math.abs(e.bakiye)) : "-", e ? kalanTonu(e.bakiye) : "kehribar",
+          e && me(e.bakiye > 0.005 ? "esnaf_pdf_durum_borclu" : e.bakiye < -0.005 ? "esnaf_pdf_durum_alacakli" : "esnaf_pdf_durum_kapali"))));
+
+    const g = satirlar(e);
+    const borc = g.reduce((t, x) => t + (x.i.odeme ? 0 : x.i.toplam), 0), odenen = g.reduce((t, x) => t + (x.i.odeme ? x.i.toplam : 0), 0);
+    const suzgec = () => ({ bas: d.bas, bit: d.bit, tip: d.tip });
+    // Rapor, düğmeye basıldığı andaki seçime ve süzgece göre üretilir: esnaf seçiliyse onun hesabı, değilse tüm esnaflar.
+    const rapor = (tek, toplu) => (c) => { const s = secili(); const x = { ...c, esnafSuzgec: suzgec() }; return s ? tek(x, s) : toplu(x, liste); };
+    doldur(alt,
+      h("p", { class: "soluk ozet-satir" }, g.length ? `${g.length} işlem · Borç ${para(borc)} · ${mb("hr_odeme")} ${para(odenen)}` : "0 işlem"),
+      h("div", { class: "cikti-grup" },
+        ciktiDugmeleri({ dosya: "esnaf_defteri", donem: true,
+          xlsx: { ad: mb("qpushbutton_excele_aktar_xlsx"), uret: rapor(esnafXlsx, esnaflarXlsx) },
+          pdf: { yatay: true, ad: mb("qpushbutton_pdf_raporu_indir"), altSol: "Esnaf Hesap Raporu", uret: rapor(esnafPdf, esnaflarPdf) } }),
+        ciktiDugmeleri({ dosya: "esnaf_defteri_tum", donem: true,
+          pdf: { yatay: true, ad: mb("qpushbutton_tum_esnaf_pdf"), altSol: "Esnaf Hesap Raporu", uret: (c) => esnaflarPdf({ ...c, esnafSuzgec: suzgec() }, liste) } })),
+      g.length ? sayfalamali(g, (x) => islemSatiri(x, !e, yaz)) : bosDurum(liste.length ? "Seçilen aralıkta işlem yok." : "Esnaf bulunamadı."));
   }
   guncelle();
-  return h("div", {},
-    kart(h("p", { class: "kart-etiket" }, me("esnaf_bakiye_lbl_borc")), h("p", { class: "buyuk-sayi" }, para(borc)), h("p", { class: "soluk" }, `${liste.filter((e) => e.bakiye > 0.01).length} esnafa borç var`)),
-    veri.yazabilir("esnaf") && ekleDugmesi(mb("esnaf_yeni_ekle"), () => duz.esnafFormu(null)),
-    aramaKutusu(d.arama, (v) => { d.arama = v; guncelle(); }, mb("esnaf_ara_placeholder")),
-    ciktiDugmeleri({ dosya: "esnaf_raporu", donem: true,
-      pdf: { yatay: true, altSol: "Esnaf Hesap Raporu", uret: (c) => esnaflarPdf(c, liste) },
-      xlsx: { uret: (c) => esnaflarXlsx(c, liste) } }), sonuc);
+
+  return h("div", { class: "form" },
+    h("div", { class: "karsilama" }, h("h2", {}, mb("esnaf_sayfa_baslik"))),
+    kart(
+      aramaKutusu(d.arama, (v) => { d.arama = v; secenekleriDoldur(); }, mb("esnaf_ara_placeholder")),
+      h("label", { class: "alan" }, h("span", {}, me("esnaf_sec_lbl")), sec)),
+    ust,
+    kart(h("div", { class: "alan" }, h("span", {}, me("esnaf_filter_tarih")), h("div", { class: "iki-sutun" }, tarihGirdisi("bas", "Başlangıç tarihi"), tarihGirdisi("bit", "Bitiş tarihi"))),
+      h("div", { class: "alan" }, h("span", {}, me("esnaf_filter_tip")), tipKap)),
+    alt);
 }
 
-function esnafSatiri(e) {
-  const borcVar = e.bakiye > 0.01;
-  return satir({ baslik: e.isim, alt: `${e.islemler.length} işlem`, sag: borcVar ? para(e.bakiye) : mb("cari_status_settled"), ton: borcVar ? "kirmizi" : "yesil", onclick: () => detayAc(e.isim, () => esnafDetay(e.id)), kayit: `esnaflar/${e.id}` });
+// Masaüstündeki tablo satırı: tarih, plaka (Tümü görünümünde esnaf adıyla), işlem tipi / açıklama, tutar ve işçilik, borç (kırmızı) ya da ödeme (+ yeşil), kalan borç (▲ borç, ▼ alacak).
+function islemSatiri({ i, es, kalan }, tumEsnaf, yaz) {
+  const aciklama = [i.tip, i.aciklama].filter((x) => x && String(x).trim()).join(" - ") || (i.odeme ? mb("hr_odeme") : "");
+  const ust = [tarihYaz(i.tarih), tumEsnaf ? es.isim : "", i.plaka].filter(Boolean).join(" · ");
+  const parcalar = i.odeme ? "" : [i.parca ? `${me("hr_parca")} ${paraKesin(i.parca)}` : "", i.iscilik ? `${me("hr_iscilik")} ${paraKesin(i.iscilik)}` : ""].filter(Boolean).join(" · ");
+  const [ok, ton] = kalan > 0.005 ? ["▲ ", "kirmizi"] : kalan < -0.005 ? ["▼ -", "yesil"] : ["", ""];
+  const govde = [
+    h("span", { class: "satir-metin" }, h("span", { class: "satir-baslik" }, aciklama || "-"), h("span", { class: "satir-alt" }, ust), parcalar && h("span", { class: "satir-alt" }, parcalar)),
+    h("span", { class: "satir-sag " + (i.odeme ? "yesil" : "kirmizi") },
+      h("span", { class: "satir-tutar" }, (i.odeme ? "+" : "") + paraKesin(i.toplam)),
+      h("span", { class: "satir-alt " + ton }, `${me("hr_kalan_borc")}: ${ok}${paraKesin(Math.abs(kalan))}`)),
+    yaz && i.id && h("span", { class: "satir-ok" }, ikon("sag", 18)),
+  ];
+  return yaz && i.id
+    ? h("button", { class: "satir", type: "button", onclick: () => duz.esnafIslemFormu(es.id, i.id), "data-kayit": `esnaflar/${es.id}` }, govde)
+    : h("div", { class: "satir", "data-kayit": `esnaflar/${es.id}` }, govde);
 }
 
+// Bildirimden: esnaf seçilir, ekran onun işlemleriyle yenilenir (kayıt silinmişse false).
 export async function esnafKayitAc(id) {
   const e = (await veri.esnaflar()).find((x) => x.id === id);
-  if (e) detayAc(e.isim, () => esnafDetay(id));
-  return Boolean(e);
-}
-
-async function esnafDetay(id) {
-  const e = (await veri.esnaflar()).find((x) => x.id === id);
-  if (!e) return bosDurum("Esnaf bulunamadı.");
-  const yaz = veri.yazabilir("esnaf");
-  return h("div", { class: "sayfa" },
-    kart(h("p", { class: "kart-etiket" }, mb("hr_kalan_borc")), h("p", { class: "buyuk-sayi " + (e.bakiye > 0.01 ? "kirmizi" : "yesil") }, para(Math.max(0, e.bakiye))),
-      h("div", { class: "bilgi-grid" }, bilgiSatiri(mb("esnaf_dash_toplam_islem"), para(e.borc)), bilgiSatiri(mb("esnaf_dash_toplam_odeme"), para(e.odenen)))),
-    ciktiDugmeleri({ dosya: "esnaf_hesap", donem: true,
-      pdf: { yatay: true, altSol: e.isim, uret: (c) => esnafPdf(c, e) },
-      xlsx: { uret: (c) => esnafXlsx(c, e) } }),
-    yaz && h("div", { class: "iki-sutun" },
-      h("button", { class: "dugme birincil", type: "button", onclick: () => duz.esnafIslemFormu(id, null) }, mb("esnaf_islem_ekle")),
-      h("button", { class: "dugme birincil", type: "button", onclick: () => duz.esnafIslemFormu(id, null, { odeme: true }) }, mb("esnaf_odeme_yap"))),
-    kart(h("h3", {}, mb("islemler_hdr")), e.islemler.length
-      ? h("div", { class: "liste" }, e.islemler.slice(0, 100).map((i) => satir({
-        baslik: i.odeme ? mb("hr_odeme") : i.aciklama || mb("hr_islem_sayisi").replace(/ Sayısı$/, ""), alt: [tarihYaz(i.tarih), i.plaka].filter(Boolean).join(" · "),
-        sag: para(i.toplam), ton: i.odeme ? "yesil" : "", onclick: yaz ? () => duz.esnafIslemFormu(id, i.id) : undefined })))
-      : bosDurum("İşlem yok.")),
-    yaz && islemDugmeleri({ duzenle: () => duz.esnafFormu(id, { detaydan: true }) }));
+  if (!e) return false;
+  durum.esnaf.secili = id;
+  await detayYenile({ kok: true });
+  return true;
 }
 
 // ── Akaryakıt ───────────────────────────────────────────────────────────────

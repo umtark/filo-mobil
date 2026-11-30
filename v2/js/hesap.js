@@ -123,6 +123,20 @@ export function esnafKaydi(e) {
   return { id: e.id, isim: e.isim || "", borc, odenen, bakiye: borc - odenen, islemler };
 }
 
+// Masaüstündeki "Kalan Borç" sütunu: işlemler tarih sırasıyla (aynı günde kayıt sırasıyla) yürütülür, borç +, ödeme −. Dönen harita: işlem nesnesi -> o işlemden sonraki bakiye.
+// islemler en yeniden eskiye sıralıdır (esnafKaydi); aynı gündekiler kayıt sırasını korur.
+export function yurumeBakiyeleri(islemler) {
+  const zaman = (i) => (i.tarih ? i.tarih.getTime() : 0);
+  const sirali = islemler.map((i, idx) => ({ i, idx })).sort((a, b) => zaman(a.i) - zaman(b.i) || a.idx - b.idx);
+  const harita = new Map();
+  let bakiye = 0;
+  for (const { i } of sirali) {
+    bakiye += i.odeme ? -i.toplam : i.toplam;
+    harita.set(i, bakiye);
+  }
+  return harita;
+}
+
 // ── Araçlar ve belge bitişleri ──────────────────────────────────────────────
 const ARAC_BELGELERI = [
   ["muayene", "muayene_tarihi", baslik("doc_inspection"), null], ["trafik", "trafik_tarihi", baslik("doc_traffic_insurance"), null], ["kasko", "kasko_tarihi", baslik("doc_casco"), null],
