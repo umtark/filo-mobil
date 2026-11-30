@@ -55,7 +55,7 @@ export function faturaPdf(ctx, liste) {
     boyut: 9,
     sutunlar: [{ b: "Tarih", g: 22 }, { b: "Tip", g: 16 }, { b: "Fatura No", g: 22 }, { b: "Firma", a: 1 }, { b: "Matrah", g: 26, hiza: "sag" }, { b: "KDV %", g: 14, hiza: "sag" },
       { b: "KDV Tutari", g: 26, hiza: "sag" }, { b: "Tev.Tutarı", g: 24, hiza: "sag" }, { b: "Toplam", g: 30, hiza: "sag" }],
-    satirlar: l.map((f) => [gg(f.tarih), { m: f.giden ? "Giden" : "Gelen", renk: f.giden ? "#059669" : "#dc2626", kalin: true }, f.no, f.firma,
+    satirlar: l.map((f) => [gg(f.tarih), { m: (f.iade ? "İade-" : "") + (f.giden ? "Giden" : "Gelen"), renk: f.giden ? "#059669" : "#dc2626", kalin: true }, f.no, f.firma,
       sayiTr(f.matrah), f.kdvOrani, sayiTr(f.kdv), sayiTr(f.tevTutar), sayiTr(f.toplam)]),
   });
   b.baslik("Firma Cari Durumları (Bakiye / Borç / Alacak İşlemleri)");

@@ -105,7 +105,7 @@ export function yontemToplami(liste) {
 // ── Faturalar ───────────────────────────────────────────────────────────────
 export function faturaKaydi(r) {
   return {
-    id: r.id, tarih: tarihCoz(al(r, "Tarih", "tarih")), giden: kucuk(al(r, "Tip", "tip")).includes("giden"),
+    id: r.id, tarih: tarihCoz(al(r, "Tarih", "tarih")), giden: kucuk(al(r, "Tip", "tip")).includes("giden"), iade: Boolean(al(r, "Iade", "iade")),
     no: String(al(r, "Fatura No", "fatura_no")), firma: String(al(r, "Firma", "firma")), plaka: String(al(r, "Plaka", "plaka")), aciklama: String(al(r, "Aciklama", "aciklama")),
     matrah: sayi(al(r, "Matrah", "matrah")), kdvOrani: String(al(r, "KDV %", "kdv_orani")), kdv: sayi(al(r, "KDV Tutari", "kdv_tutari")),
     tevkifat: String(al(r, "Tevkifat", "tevkifat") || "Yok"), tevTutar: sayi(al(r, "Tev.Tutarı", "tev_tutari")), toplam: sayi(al(r, "Toplam", "toplam")),

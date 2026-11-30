@@ -71,9 +71,11 @@ async function faturaOzeti() {
 function faturaSatiri(f) {
   return satir({
     baslik: f.firma || mb("firma_hdr"), alt: [tarihYaz(f.tarih), f.no].filter(Boolean).join(" · "),
-    sag: para(f.toplam), sagAlt: f.giden ? mb("tip_giden") : mb("tip_gelen"), ton: f.giden ? "yesil" : "", onclick: () => detayAc(f.firma || "Fatura", () => faturaDetay(f.id)), kayit: `faturalar/${f.id}`,
+    sag: para(f.toplam), sagAlt: tipYazi(f), ton: f.giden ? "yesil" : "", onclick: () => detayAc(f.firma || "Fatura", () => faturaDetay(f.id)), kayit: `faturalar/${f.id}`,
   });
 }
+
+const tipYazi = (f) => (f.iade ? "İade-" : "") + (f.giden ? mb("tip_giden") : mb("tip_gelen"));
 
 // Bildirimden: faturayı doğrudan açar (kayıt silinmişse false).
 export async function faturaKayitAc(id) {
@@ -87,7 +89,7 @@ async function faturaDetay(id) {
   if (!f) return bosDurum("Fatura bulunamadı.");
   const yaz = veri.yazabilir("fatura");
   return h("div", { class: "sayfa" }, kart(
-    h("p", { class: "kart-etiket" }, `${me("qlabel_fatura_tipi")}: ${f.giden ? mb("tip_giden") : mb("tip_gelen")}`),
+    h("p", { class: "kart-etiket" }, `${me("qlabel_fatura_tipi")}: ${tipYazi(f)}`),
     h("p", { class: "buyuk-sayi " + (f.giden ? "yesil" : "") }, paraKesin(f.toplam)),
     bilgiSatiri(me("qlabel_tarih"), tarihYaz(f.tarih)), bilgiSatiri(me("qlabel_fatura_no"), f.no), bilgiSatiri(me("qlabel_firma"), f.firma), bilgiSatiri(me("qlabel_aciklama"), f.aciklama),
     bilgiSatiri(me("qlabel_matrah"), paraKesin(f.matrah)), bilgiSatiri(me("kdv_lbl"), `${f.kdvOrani ? f.kdvOrani + " · " : ""}${paraKesin(f.kdv)}`),
