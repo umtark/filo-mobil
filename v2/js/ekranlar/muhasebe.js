@@ -150,14 +150,15 @@ async function esnafEkrani() {
     const sonuc = [];
     for (const es of e ? [e] : aramayaUyan()) {
       const bakiyeler = yurumeBakiyeleri(es.islemler);
-      for (const i of es.islemler) {
-        if ((d.tip === "islem" && i.odeme) || (d.tip === "odeme" && !i.odeme)) continue;
+      es.islemler.forEach((i, sira) => {
+        if ((d.tip === "islem" && i.odeme) || (d.tip === "odeme" && !i.odeme)) return;
         const gun = i.tarih ? isoTarih(i.tarih) : "";
-        if (gun && ((d.bas && gun < d.bas) || (d.bit && gun > d.bit))) continue;
-        sonuc.push({ i, es, kalan: bakiyeler.get(i) });
-      }
+        if (gun && ((d.bas && gun < d.bas) || (d.bit && gun > d.bit))) return;
+        sonuc.push({ i, es, kalan: bakiyeler.get(i), sira });
+      });
     }
-    return sonuc.sort((a, b) => (b.i.tarih ? b.i.tarih.getTime() : 0) - (a.i.tarih ? a.i.tarih.getTime() : 0));
+    // En yeni tarih üstte; aynı gün içinde sonradan girilen işlem üstte (yürüyen bakiyeyle de uyumlu).
+    return sonuc.sort((a, b) => (b.i.tarih ? b.i.tarih.getTime() : 0) - (a.i.tarih ? a.i.tarih.getTime() : 0) || (a.es === b.es ? b.sira - a.sira : 0));
   }
 
   function guncelle() {

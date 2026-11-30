@@ -143,7 +143,7 @@ function esnafSatirlari(e, ctx) {
     return { ...i, bakiye: bak };
   });
   const satirlar = hepsi.filter((i) => icinde(i.tarih) && !(suz.tip === "islem" && i.odeme) && !(suz.tip === "odeme" && !i.odeme))
-    .sort((a, b) => tarihSirasi(b, a) || a.idx - b.idx);
+    .sort((a, b) => tarihSirasi(b, a) || b.idx - a.idx);
   const borclar = satirlar.filter((i) => !i.odeme);
   return {
     satirlar,
