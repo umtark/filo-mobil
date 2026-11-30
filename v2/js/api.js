@@ -82,21 +82,51 @@ export async function girisYap(kullaniciAdi, parola, alan, kalicilik = true) {
   kalici = kalicilik;
   const v = await cagir("/auth/v1/token?grant_type=password", { yontem: "POST", govde: { email: kullaniciAdindanEposta(kullaniciAdi, alan), password: parola }, jetonlu: false });
   oturumAyarla(v);
+  depoyuKoru();
 }
 
 let yenileniyor = null;
+// Supabase her yenilemede yenileme jetonunu değiştirir; eski jetonu ikinci kez kullanan (örn. aynı anda açık başka sekme/pencere) oturumu sunucuda iptal ettirir.
+// Bu yüzden yenilemeden önce ve hata sonrası depoya bakılır: başka pencere oturumu yenilediyse onun yeni jetonu benimsenir, oturum silinmez.
+const depoOturumu = () => {
+  try {
+    const o = JSON.parse((kalici ? localStorage : sessionStorage).getItem(ANAHTAR) || "null");
+    return o && o.refresh_token && o.user ? o : null;
+  } catch { return null; }
+};
+function depoyuBenimse() {
+  const d = depoOturumu();
+  if (d && oturum && d.refresh_token !== oturum.refresh_token && (d.expires_at || 0) >= (oturum.expires_at || 0)) { oturum = d; return true; }
+  return false;
+}
+window.addEventListener("storage", (e) => { if (e.key === ANAHTAR) depoyuBenimse(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) depoyuBenimse(); });
+
+const kilitle = (fn) => (navigator.locks && navigator.locks.request ? navigator.locks.request("filo2.oturum.yenile", fn) : fn());
+
 async function yenile() {
   if (!oturum) return;
-  yenileniyor = yenileniyor || cagir("/auth/v1/token?grant_type=refresh_token", { yontem: "POST", govde: { refresh_token: oturum.refresh_token }, jetonlu: false })
-    .then(oturumAyarla)
-    .catch((e) => {
-      // Oturum yalnızca sunucu yenileme jetonunu reddederse silinir; bağlantı kopması ya da geçici sunucu hatasında kullanıcı çıkış yapmış olmaz ("Beni hatırla").
-      if ([400, 401, 403].includes(e.durum)) { oturumKaydet(null); throw new ApiHatasi("Oturum süresi doldu, tekrar giriş yapın.", 401); }
+  yenileniyor = yenileniyor || kilitle(async () => {
+    if (depoyuBenimse()) return;   // başka pencere az önce yeniledi
+    const kullanilan = oturum.refresh_token;
+    try {
+      oturumAyarla(await cagir("/auth/v1/token?grant_type=refresh_token", { yontem: "POST", govde: { refresh_token: kullanilan }, jetonlu: false }));
+    } catch (e) {
+      // Oturum yalnızca sunucu yenileme jetonunu reddederse ve depoda daha yeni bir jeton yoksa silinir; bağlantı kopması ya da geçici sunucu hatasında kullanıcı çıkış yapmış olmaz ("Beni hatırla").
+      if ([400, 401, 403].includes(e.durum)) {
+        if (depoyuBenimse()) return;
+        oturumKaydet(null);
+        throw new ApiHatasi("Oturum süresi doldu, tekrar giriş yapın.", 401);
+      }
       throw e;
-    })
-    .finally(() => { yenileniyor = null; });
+    }
+  }).finally(() => { yenileniyor = null; });
   return yenileniyor;
 }
+
+// Tarayıcıdan, depolanan verinin (oturum, şirket kodu) boşluk nedeniyle silinmemesini ister (Chrome/Android ve yeni Safari).
+export const depoyuKoru = () => { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch { /* desteklenmiyor */ } };
+depoyuKoru();
 
 export function cikisYap() { oturumKaydet(null); }
 
