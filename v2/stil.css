@@ -384,6 +384,8 @@ body.detay-acik { overflow: hidden; }
 .iki-sutun { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .iki-sutun > .alan, input[type="date"].girdi { min-width: 0; }
 select.girdi { appearance: auto; }
+select.girdi.esn-liste { padding: 4px; }
+select.girdi.esn-liste option { padding: 10px 8px; border-radius: 8px; }
 /* ── Animasyonlu onay kutusu ve şifre gözü (masaüstüyle aynı kareler / ikonlar) ── */
 .onay-dugme { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--yazi); font-size: 14px; text-align: start; }
 .onay-dugme:focus-visible, .goz-dugme:focus-visible { outline: 2px solid var(--ana); outline-offset: 2px; border-radius: 8px; }

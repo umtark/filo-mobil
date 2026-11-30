@@ -106,13 +106,23 @@ async function esnafEkrani() {
   const kalanTonu = (k) => (k > 0.005 ? "kirmizi" : k < -0.005 ? "yesil" : "kehribar");
   const bakiyeMetni = (e) => `${e.isim} — ${paraKesin(Math.abs(e.bakiye))} (${me(e.bakiye > 0.005 ? "esnaf_pdf_durum_borclu" : e.bakiye < -0.005 ? "esnaf_pdf_durum_alacakli" : "esnaf_pdf_durum_kapali")})`;
 
-  // ── Esnaf seçimi: arama kutusu aşağıdaki listeyi daraltır, seçili esnaf listede kalır ──
-  const sec = h("select", { class: "girdi", "aria-label": me("esnaf_sec_lbl"), onchange: () => { d.secili = sec.value; guncelle(); } });
+  // ── Esnaf seçimi: yazılan ada uyan tek esnaf otomatik seçilir; birden fazla uyuyorsa seçenekler açık liste olarak görünür (tıklamadan bulunur) ──
+  const sec = h("select", { class: "girdi", "aria-label": me("esnaf_sec_lbl"), onchange: () => { d.secili = sec.value; d.oto = false; guncelle(); } });
   const aramayaUyan = () => liste.filter((e) => !d.arama || eslesir(e.isim, d.arama));
   function secenekleriDoldur() {
     const g = liste.filter((e) => e.id === d.secili || !d.arama || eslesir(e.isim, d.arama));
     sec.replaceChildren(h("option", { value: "" }, mb("esnaf_filter_tumu")), ...g.map((e) => h("option", { value: e.id }, bakiyeMetni(e))));
     sec.value = d.secili;
+    const acik = Boolean(d.arama) && !d.secili && g.length > 1;
+    sec.size = acik ? Math.min(g.length + 1, 6) : 0;
+    sec.classList.toggle("esn-liste", acik);
+  }
+  function aramaYazildi(v) {
+    d.arama = v;
+    const g = aramayaUyan();
+    if (v.trim() && g.length === 1) { d.secili = g[0].id; d.oto = true; }
+    else if (d.oto) { d.secili = ""; d.oto = false; }
+    guncelle();
   }
   secenekleriDoldur();
 
@@ -186,7 +196,7 @@ async function esnafEkrani() {
   return h("div", { class: "form" },
     h("div", { class: "karsilama" }, h("h2", {}, mb("esnaf_sayfa_baslik"))),
     kart(
-      aramaKutusu(d.arama, (v) => { d.arama = v; guncelle(); }, mb("esnaf_ara_placeholder")),
+      aramaKutusu(d.arama, (v) => aramaYazildi(v), mb("esnaf_ara_placeholder")),
       h("label", { class: "alan" }, h("span", {}, me("esnaf_sec_lbl")), sec)),
     ust,
     kart(h("div", { class: "alan" }, h("span", {}, me("esnaf_filter_tarih")), h("div", { class: "iki-sutun" }, tarihGirdisi("bas", "Başlangıç tarihi"), tarihGirdisi("bit", "Bitiş tarihi"))),
