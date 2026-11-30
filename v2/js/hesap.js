@@ -103,6 +103,10 @@ export function yontemToplami(liste) {
 }
 
 // ── Faturalar ───────────────────────────────────────────────────────────────
+// İade faturası gelir/gider yaratmaz, ilk faturayı düzeltir: bizim kestiğimiz iade (İade-Giden) giderden, bize kesilen iade (İade-Gelen) gelirden düşer.
+export const faturaGelirMi = (f) => (f.iade ? !f.giden : f.giden);
+export const faturaIsaret = (f) => (f.iade ? -1 : 1);
+
 export function faturaKaydi(r) {
   return {
     id: r.id, tarih: tarihCoz(al(r, "Tarih", "tarih")), giden: kucuk(al(r, "Tip", "tip")).includes("giden"), iade: Boolean(al(r, "Iade", "iade")),
@@ -218,7 +222,7 @@ export function aylikGelirGider(faturalar, akaryakit, esnaflar) {
     const k = aylik.get(ay) || aylik.set(ay, { gelir: 0, gider: 0 }).get(ay);
     k[anahtar] += tutar;
   };
-  for (const f of faturalar) ekle(f.tarih, f.giden ? "gelir" : "gider", f.toplam);
+  for (const f of faturalar) ekle(f.tarih, faturaGelirMi(f) ? "gelir" : "gider", faturaIsaret(f) * f.toplam);
   for (const r of akaryakit) if (!r.odeme) ekle(r.tarih, "gider", r.tutar);
   for (const e of esnaflar) for (const i of e.islemler) if (!i.odeme) ekle(i.tarih, "gider", i.toplam);
   return aylik;

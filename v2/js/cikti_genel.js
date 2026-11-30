@@ -1,6 +1,7 @@
 // Genel Durum Raporu (masaüstündeki "genel_durum_raporu_pdf" kitapçığının mobil karşılığı): kapak, finansal özet, faturalar, araç filosu,
 // araç işlemleri, iç hizmet, okul/servis tahsilat. Grafikler vektör olarak çizilir.
 import { ayAnahtari, ayEkle } from "./bicim.js";
+import { faturaGelirMi, faturaIsaret } from "./hesap.js";
 import { tl, sayiTr, gg, ggSaat } from "./cikti_yardim.js";
 
 const mm = (v) => v * 72 / 25.4;
@@ -18,7 +19,9 @@ export function genelVeri({ faturalar, akaryakit, esnaflar, icHizmet, okul, arac
   const fat = { gelir: 0, gider: 0, giden: 0, gelen: 0, detay: [] };
   for (const f of faturalar) {
     if (!icinde(f.tarih)) continue;
-    if (f.giden) { fat.gelir += f.toplam; fat.giden += 1; ay(f.tarih).gelir += f.toplam; } else { fat.gider += f.toplam; fat.gelen += 1; ay(f.tarih).gider += f.toplam; }
+    const tutar = faturaIsaret(f) * f.toplam;   // iade ters tarafa eksi yazılır
+    if (faturaGelirMi(f)) { fat.gelir += tutar; ay(f.tarih).gelir += tutar; } else { fat.gider += tutar; ay(f.tarih).gider += tutar; }
+    if (f.giden) fat.giden += 1; else fat.gelen += 1;
     fat.detay.push(f);
   }
   fat.detay.sort((a, b) => b.tarih - a.tarih);
@@ -269,7 +272,7 @@ export function genelDurumPdf(ctx, v) {
     const n = v.fat.detay.length, lim = Math.min(n, DETAY_SINIRI);
     altBaslik(b, `Son Faturalar${n > lim ? ` — son ${lim} / ${n}` : ` (${n})`}`, RENK.fatura);
     tablo(b, [{ b: "Tarih", g: 26 }, { b: "Tür", g: 46 }, { b: "Cari / Müşteri", g: 66 }, { b: "Tutar", g: 44, hiza: "sag" }],
-      v.fat.detay.slice(0, lim).map((f) => [gg(f.tarih), f.giden ? "Giden Fatura (Gelir)" : "Gelen Fatura (Gider)", kisalt(f.firma || "-", 34), tl(f.toplam)]), RENK.fatura);
+      v.fat.detay.slice(0, lim).map((f) => [gg(f.tarih), f.iade ? (f.giden ? "İade-Giden (Gider'den düşer)" : "İade-Gelen (Gelir'den düşer)") : f.giden ? "Giden Fatura (Gelir)" : "Gelen Fatura (Gider)", kisalt(f.firma || "-", 34), tl(faturaIsaret(f) * f.toplam)]), RENK.fatura);
   }
 
   // 3) Araç filosu

@@ -1,7 +1,7 @@
 // Fatura Yönetimi, Esnaf Defteri ve Akaryakıt ekranları.
 import { h, kart, satir, bilgiSatiri, cipler, segment, aramaKutusu, ayCubugu, sayfalamali, bosDurum, detayAc, detayYenile, ikon, toast } from "../ui.js";
 import * as veri from "../veri.js";
-import { aylaraGore, yurumeBakiyeleri } from "../hesap.js";
+import { aylaraGore, yurumeBakiyeleri, faturaGelirMi, faturaIsaret } from "../hesap.js";
 import { ekleDugmesi, islemDugmeleri } from "../form.js";
 import * as duz from "../duzenle.js";
 import { iceAktarDugmesi } from "../ice_aktar.js";
@@ -56,7 +56,11 @@ async function faturaOzeti() {
   if (!sirali.length) return bosDurum("Fatura kaydı yok.");
   const toplamla = (liste) => {
     const t = { adet: liste.length, gelen: 0, giden: 0, gelenKdv: 0, gidenKdv: 0, tev: 0 };
-    for (const f of liste) { if (f.giden) { t.giden += f.toplam; t.gidenKdv += f.kdv; } else { t.gelen += f.toplam; t.gelenKdv += f.kdv; } t.tev += f.tevTutar; }
+    for (const f of liste) {
+      const k = faturaIsaret(f);   // iade ters tarafa eksi yazılır
+      if (faturaGelirMi(f)) { t.giden += k * f.toplam; t.gidenKdv += k * f.kdv; } else { t.gelen += k * f.toplam; t.gelenKdv += k * f.kdv; }
+      t.tev += k * f.tevTutar;
+    }
     return t;
   };
   const satirlar = sirali.map((a) => [a, toplamla(aylar.get(a))]);

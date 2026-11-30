@@ -2,6 +2,7 @@
 // Her fonksiyon (ctx, veri) alır; ctx = { belge, ust, donem, firma, sec } (PDF) ya da { donem, firma, sec } (Excel). Veri yoksa Error fırlatır.
 import { sayiTr, tl, gg, matris, genislikler, toplamla, tarihSirasi } from "./cikti_yardim.js";
 import { etiket as me } from "./metin.js";
+import { faturaGelirMi, faturaIsaret } from "./hesap.js";
 
 const p2 = (n) => String(n).padStart(2, "0");
 const YOK = "Dışa aktarılacak kayıt yok.";
@@ -23,8 +24,8 @@ function faturaVeri(liste, donem) {
 }
 
 function faturaOzeti(l) {
-  const g = l.filter((f) => f.giden), a = l.filter((f) => !f.giden);
-  const t = (x, k) => toplamla(x, (f) => f[k]);
+  const g = l.filter(faturaGelirMi), a = l.filter((f) => !faturaGelirMi(f));
+  const t = (x, k) => toplamla(x, (f) => faturaIsaret(f) * f[k]);
   const o = {
     gidenToplam: t(g, "toplam"), gelenToplam: t(a, "toplam"), gidenMatrah: t(g, "matrah"), gelenMatrah: t(a, "matrah"),
     gidenKdv: t(g, "kdv"), gelenKdv: t(a, "kdv"), gidenTev: t(g, "tevTutar"), gelenTev: t(a, "tevTutar"),
@@ -39,7 +40,8 @@ function cariDurum(l) {
   for (const f of l) {
     const k = f.firma || "-";
     const e = m.get(k) || { firma: k, gelen: 0, giden: 0 };
-    if (f.giden) e.giden += f.toplam; else e.gelen += f.toplam;
+    const tutar = faturaIsaret(f) * f.toplam;
+    if (faturaGelirMi(f)) e.giden += tutar; else e.gelen += tutar;
     m.set(k, e);
   }
   return [...m.values()].map((e) => ({ ...e, bakiye: e.giden - e.gelen })).sort((a, b) => b.bakiye - a.bakiye);
@@ -56,7 +58,7 @@ export function faturaPdf(ctx, liste) {
     sutunlar: [{ b: "Tarih", g: 22 }, { b: "Tip", g: 16 }, { b: "Fatura No", g: 22 }, { b: "Firma", a: 1 }, { b: "Matrah", g: 26, hiza: "sag" }, { b: "KDV %", g: 14, hiza: "sag" },
       { b: "KDV Tutari", g: 26, hiza: "sag" }, { b: "Tev.Tutarı", g: 24, hiza: "sag" }, { b: "Toplam", g: 30, hiza: "sag" }],
     satirlar: l.map((f) => [gg(f.tarih), { m: (f.iade ? "İade-" : "") + (f.giden ? "Giden" : "Gelen"), renk: f.giden ? "#059669" : "#dc2626", kalin: true }, f.no, f.firma,
-      sayiTr(f.matrah), f.kdvOrani, sayiTr(f.kdv), sayiTr(f.tevTutar), sayiTr(f.toplam)]),
+      sayiTr(faturaIsaret(f) * f.matrah), f.kdvOrani, sayiTr(faturaIsaret(f) * f.kdv), sayiTr(faturaIsaret(f) * f.tevTutar), sayiTr(faturaIsaret(f) * f.toplam)]),
   });
   b.baslik("Firma Cari Durumları (Bakiye / Borç / Alacak İşlemleri)");
   b.tablo({
@@ -87,15 +89,16 @@ export function faturaXlsx(ctx, liste) {
     birlestir.push([1, c0, 1, c0 + 9]);
     bas.forEach((x, i) => m.koy(2, c0 + i, { v: x, b: true, arka: "#e2e8f0", kenar: true, hiza: "orta" }));
     liste2.forEach((f, i) => {
-      [gg(f.tarih), f.no, f.firma, f.aciklama, f.matrah, f.kdvOrani, f.kdv, f.tevkifat, f.tevTutar, f.toplam].forEach((x, j) =>
+      const s = faturaIsaret(f);
+      [gg(f.tarih), f.no, f.firma, f.iade ? `İade ${f.aciklama}`.trim() : f.aciklama, s * f.matrah, f.kdvOrani, s * f.kdv, f.tevkifat, s * f.tevTutar, s * f.toplam].forEach((x, j) =>
         m.koy(3 + i, c0 + j, { v: x, kenar: true, ...(sayisal.includes(j) ? { fmt: "para", hiza: "sag" } : {}) }));
     });
     const rt = 3 + liste2.length;
     m.koy(rt, c0, { v: "TOPLAM:", b: true });
-    m.koy(rt, c0 + 9, { v: tl(toplamla(liste2, (f) => f.toplam)), b: true, hiza: "sag" });
+    m.koy(rt, c0 + 9, { v: tl(toplamla(liste2, (f) => faturaIsaret(f) * f.toplam)), b: true, hiza: "sag" });
     return rt;
   };
-  const gelen = l.filter((f) => !f.giden), giden = l.filter((f) => f.giden);
+  const gelen = l.filter((f) => !faturaGelirMi(f)), giden = l.filter(faturaGelirMi);
   const r1 = yan(gelen, 1, "GELEN FATURALAR", "#dc2626"), r2 = yan(giden, 13, "GİDEN FATURALAR", "#059669");
   if (ctx.firma) { m.koy(1, 25, { v: `Firma: ${ctx.firma}`, b: true }); m.koy(2, 25, { v: `Dönem: ${ctx.donem.etiket}`, b: true }); }
   const genis = genislikler(m.satirlar(), { atla: [1] });
