@@ -167,7 +167,7 @@ export function cevrimiciBolumu() {
     if (imza === sonImza) return;   // değişmediyse yeniden çizilmez (titreme olmaz)
     sonImza = imza;
     kap.replaceChildren(h("p", { class: "cevrimici-baslik" }, h("span", { class: "cevrimici-nokta acik", "aria-hidden": "true" }), `${baslik("cevrimici")} (${acikSayi})`),
-      digerleri.length > 0 && h("div", { class: "cevrimici-liste" }, digerleri.map((u) => satirCiz(u, simdi))));
+      ...(digerleri.length > 0 ? [h("div", { class: "cevrimici-liste" }, digerleri.map((u) => satirCiz(u, simdi)))] : []));
     kap.classList.remove("bekliyor");
   }
   ciz();
