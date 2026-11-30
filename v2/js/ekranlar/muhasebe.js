@@ -5,6 +5,7 @@ import { aylaraGore, yurumeBakiyeleri } from "../hesap.js";
 import { ekleDugmesi, islemDugmeleri } from "../form.js";
 import * as duz from "../duzenle.js";
 import { iceAktarDugmesi } from "../ice_aktar.js";
+import { edmDugmeleri } from "../edm.js";
 import { ciktiDugmeleri } from "../cikti.js";
 import { faturaPdf, faturaXlsx, esnafPdf, esnafXlsx, esnaflarPdf, esnaflarXlsx, petrolPdf, petrolXlsx } from "../cikti_muhasebe.js";
 import { baslik as mb, etiket as me, duz as md } from "../metin.js";
@@ -36,7 +37,7 @@ async function faturaEkrani(alt = "tum") {
     sonuc.replaceChildren(g.length ? sayfalamali(g, faturaSatiri) : bosDurum("Fatura bulunamadı."));
   }
   guncelle();
-  return h("div", {}, veri.yazabilir("fatura") && ekleDugmesi(md("yeni_fatura_ekle"), () => duz.faturaFormu(null)), iceAktarDugmesi("fatura"),
+  return h("div", {}, veri.yazabilir("fatura") && ekleDugmesi(md("yeni_fatura_ekle"), () => duz.faturaFormu(null)), iceAktarDugmesi("fatura"), edmDugmeleri(),
     aramaKutusu(d.arama, (v) => { d.arama = v; guncelle(); }, mb("flt_arama_placeholder")), h("div", { class: "ozet-sira" }, ozet, aktar), sonuc);
 }
 

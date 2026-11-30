@@ -70,6 +70,10 @@ function alanKur(a, deger) {
     const kok = etiketle(g);
     return { kok, girdi: g, oku: () => (a.tamSayi ? Math.round(sayi(g.value)) : sayi(g.value)), bos: () => !g.value.trim() || (a.zorunluPozitif && !(sayi(g.value) > 0)) };
   }
+  if (a.tur === "parola") {
+    const g = h("input", { class: "girdi", type: "password", autocomplete: "new-password", "aria-label": a.etiket, maxlength: "200", placeholder: a.yerTutucu || "" });
+    return { kok: etiketle(g), girdi: g, oku: () => g.value, bos: () => !g.value };
+  }
   const liste = a.liste ? h("datalist", { id: "dl-" + a.ad }, a.liste.map((x) => h("option", { value: x }))) : null;
   const g = h("input", { class: "girdi", type: a.tur === "tel" ? "tel" : "text", inputmode: a.tur === "tel" ? "tel" : undefined, autocomplete: "off", list: liste ? "dl-" + a.ad : undefined,
     maxlength: String(a.uzunluk || 200), "aria-label": a.etiket, placeholder: a.yerTutucu || "", autocapitalize: a.buyuk ? "characters" : undefined });
@@ -78,7 +82,7 @@ function alanKur(a, deger) {
   return { kok: etiketle(liste ? [g, liste] : g), girdi: g, oku, bos: () => !g.value.trim() };
 }
 
-// alanlar: [{ ad, etiket, tur: metin|tel|para|sayi|tarih|secim|uzun|onay|segment|ozel, zorunlu, secenekler, varsayilan, ... }]
+// alanlar: [{ ad, etiket, tur: metin|tel|para|sayi|tarih|secim|uzun|onay|segment|parola|ozel, zorunlu, secenekler, varsayilan, ... }]
 // yan: iki alanı yan yana koymak için { yan: [alan, alan] }
 export function formAc({ baslik, alanlar, deger = {}, kaydet, sil, silMesaj = "Bu kayıt silinsin mi?", kaydetEtiket = "Kaydet" }) {
   const duz = alanlar.flatMap((a) => (a.yan ? a.yan : [a]));
