@@ -1,7 +1,7 @@
 // Gerçek .xlsx dosyası üretir (bağımlılık yok): hücre biçimleri, kenarlıklar, birleştirme, sütun genişliği, sabit başlık, süzgeç.
 // sayfa = { ad, genislik: [karakter], satirlar: [[hucre]], birlestir: [[satir1, sutun1, satir2, sutun2]], dondur: satirSayisi, filtre: [s1, c1, s2, c2], yatay }
 // hucre = deger | { v, f (formül, "=" olmadan), b (kalın), renk, arka, kenar, fmt, hiza, dikey, sar, boyut, i (italik) }   (satır/sütun numaraları 1'den başlar)
-// sayfa ayrıca: yukseklik { satırNo: punto }, sekmeRenk
+// sayfa ayrıca: yukseklik { satırNo: punto }, sekmeRenk, koruma (true: parolasız sayfa koruması; hücrede acik: true düzenlenebilir bırakır)
 const FONT = "Nunito";
 const FORMATLAR = { para: "#,##0.00", sayi: "#,##0", ondalik: "0.00", yuzde: "0.00%", metin: "@" };
 
@@ -73,7 +73,8 @@ function stilDefteri() {
     }
     const hiza = o.hiza || o.dikey || o.sar
       ? `<alignment${o.hiza ? ` horizontal="${{ sol: "left", orta: "center", sag: "right" }[o.hiza] || o.hiza}"` : ""} vertical="${o.dikey || "center"}"${o.sar ? ' wrapText="1"' : ""}/>` : "";
-    const xml = `<xf numFmtId="${fid}" fontId="${f}" fillId="${d}" borderId="${k}" xfId="0"${fid ? ' applyNumberFormat="1"' : ""} applyFont="1"${d ? ' applyFill="1"' : ""}${k ? ' applyBorder="1"' : ""}${hiza ? ' applyAlignment="1">' + hiza + "</xf>" : "/>"}`;
+    const cocuk = hiza + (o.acik ? '<protection locked="0"/>' : "");   // acik: sayfa korumalıyken düzenlenebilen hücre
+    const xml = `<xf numFmtId="${fid}" fontId="${f}" fillId="${d}" borderId="${k}" xfId="0"${fid ? ' applyNumberFormat="1"' : ""} applyFont="1"${d ? ' applyFill="1"' : ""}${k ? ' applyBorder="1"' : ""}${hiza ? ' applyAlignment="1"' : ""}${o.acik ? ' applyProtection="1"' : ""}${cocuk ? ">" + cocuk + "</xf>" : "/>"}`;
     return indeks(xfler, xml, xml);
   }
   const xml = () => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
@@ -105,12 +106,14 @@ function sayfaXml(sayfa, stil) {
   const genislik = sayfa.genislik || [];
   const cols = genislik.length ? `<cols>${genislik.map((g, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.min(60, Math.max(6, g))}" customWidth="1"/>`).join("")}</cols>` : "";
   const dondur = sayfa.dondur ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sayfa.dondur}" topLeftCell="A${sayfa.dondur + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : `<sheetViews><sheetView workbookViewId="0"/></sheetViews>`;
+  // koruma: parolasız sayfa koruması (masaüstündeki gibi): formüllü hücreler kilitli, acik işaretli hücreler düzenlenebilir; satır ekleme, sıralama ve süzme kapalıdır.
+  const koruma = sayfa.koruma ? `<sheetProtection sheet="1" formatCells="0" formatColumns="0" formatRows="0" insertColumns="0" deleteColumns="0" deleteRows="0" selectLockedCells="0" selectUnlockedCells="0"/>` : "";
   const f = sayfa.filtre;
   const filtre = f ? `<autoFilter ref="${adres(f[0], f[1])}:${adres(f[2], f[3])}"/>` : "";
   const bir = (sayfa.birlestir || []).filter((b) => b[0] !== b[2] || b[1] !== b[3]);
   const birlestir = bir.length ? `<mergeCells count="${bir.length}">${bir.map((b) => `<mergeCell ref="${adres(b[0], b[1])}:${adres(b[2], b[3])}"/>`).join("")}</mergeCells>` : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr>${sayfa.sekmeRenk ? `<tabColor rgb="FF${String(sayfa.sekmeRenk).replace("#", "").toUpperCase()}"/>` : ""}<pageSetUpPr fitToPage="1"/></sheetPr>`
-    + `<dimension ref="A1:${adres(Math.max(1, satirlar.length), enGenis)}"/>${dondur}<sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${veri}</sheetData>${filtre}${birlestir}`
+    + `<dimension ref="A1:${adres(Math.max(1, satirlar.length), enGenis)}"/>${dondur}<sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${veri}</sheetData>${koruma}${filtre}${birlestir}`
     + `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${sayfa.yatay === false ? "portrait" : "landscape"}" fitToWidth="1" fitToHeight="0"/></worksheet>`;
 }
 
