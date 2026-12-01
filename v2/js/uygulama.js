@@ -449,6 +449,14 @@ document.addEventListener("visibilitychange", () => yetkiIzle(true));
 window.addEventListener("focus", () => yetkiIzle(true));
 window.addEventListener("online", () => yetkiIzle(true));
 
+// Kritik düğmelere (kaydet, ekle, sil) basılınca hafif titreşim: yalnızca destekleyen cihazlarda ve hareket azaltma kapalıyken.
+const hareketAzalt = window.matchMedia("(prefers-reduced-motion: reduce)");
+document.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse" || hareketAzalt.matches) return;
+  const d = e.target.closest && e.target.closest(".dugme.birincil, .dugme.ekle, .dugme.tehlike");
+  if (d && !d.disabled) navigator.vibrate?.(10);
+}, { passive: true });
+
 // Uygulama kapalıyken bildirime dokunulduysa adreste ?k=tablo/kimlik bulunur: kabuk kurulunca o kayıt açılır.
 function acilisKaydi() {
   const q = new URLSearchParams(location.search), k = q.get("k"), m = q.get("m");
