@@ -1,4 +1,4 @@
-/* Filo Muhasebe mobil v2: tek sütun, büyük dokunma alanları, koyu/açık tema sistemden gelir. */
+﻿/* Filo Muhasebe mobil v2: tek sütun, büyük dokunma alanları, koyu/açık tema sistemden gelir. */
 /* Manrope (değişken ağırlık): Türkçe karakterler için latin-ext dahil; yerelde durur, dışarıdan yüklenmez. */
 @font-face { font-family: "Manrope"; font-style: normal; font-weight: 200 800; font-display: swap; src: url("yazi/manrope-latin-ext.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
@@ -9,7 +9,7 @@
   --yazi: #e8eef5; --soluk: #93a1b2;
   --ana: #5aaef0; --ana-ustu: #06121c;
   --yesil: #4fd39a; --kehribar: #f0b04a; --kirmizi: #ff7b6e;
-  --g-gelir: var(--yesil); --g-gider: var(--kirmizi); --g-net: var(--yazi);
+  --gk-fatura: #6ea8fe; --gk-akaryakit: #f0b04a; --gk-esnaf: #b79cff; --gk-servis: #4fd3d3; --g-gelir: var(--yesil); --g-gider: var(--kirmizi); --g-net: var(--yazi);
   --golge: 0 8px 30px rgba(0, 0, 0, .35);
   --kenar: 16px;
   color-scheme: dark;
@@ -20,7 +20,7 @@
     --yazi: #111a24; --soluk: #5b6979;
     --ana: #1a6fbf; --ana-ustu: #ffffff;
     --yesil: #0f7a54; --kehribar: #985800; --kirmizi: #c0352a;
-    --g-gelir: var(--yesil); --g-gider: var(--kirmizi); --g-net: var(--yazi);
+    --gk-fatura: #2563b8; --gk-akaryakit: #985800; --gk-esnaf: #6b46c1; --gk-servis: #0e7c86; --g-gelir: var(--yesil); --g-gider: var(--kirmizi); --g-net: var(--yazi);
     --golge: 0 8px 30px rgba(20, 30, 45, .15);
     color-scheme: light;
   }
@@ -555,6 +555,14 @@ button, a, [role="button"], input, select { touch-action: manipulation; }
 .dagilim-satir span { font-size: 14px; color: var(--soluk); }
 .dagilim-satir strong { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: end; }
 .dagilim-satir small { min-width: 52px; text-align: end; font-size: 13px; color: var(--soluk); font-variant-numeric: tabular-nums; }
+.dagilim-cubuk i:is(.k-fatura, .k-akaryakit, .k-esnaf, .k-servis), .dagilim-satir:is(.k-fatura, .k-akaryakit, .k-esnaf, .k-servis) i { background: var(--gk); }
+.k-fatura { --gk: var(--gk-fatura); } .k-akaryakit { --gk: var(--gk-akaryakit); } .k-esnaf { --gk: var(--gk-esnaf); } .k-servis { --gk: var(--gk-servis); }
+.ozet-ek.rozet { padding: 1px 8px; border-radius: 999px; background: var(--yuzey2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ozet-ek.rozet.iyi { color: var(--yesil); }
+.ozet-ek.rozet.kotu { color: var(--kirmizi); }
+.kaynak-baslik { margin-top: 14px; }
+.ozet-kiyas { margin: 0; font-size: 12px; }
+.ozet-kiyas:empty { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .grafik:not(.calis) .g-cubuk { transform: scaleY(0); }
   .grafik:not(.calis) .g-nokta { opacity: 0; }

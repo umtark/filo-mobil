@@ -1,4 +1,4 @@
-// İş kuralları: ham kayıtlardan (masaüstündeki alan adlarıyla) ekranların ihtiyaç duyduğu özetleri üretir. Saf fonksiyonlar.
+﻿// İş kuralları: ham kayıtlardan (masaüstündeki alan adlarıyla) ekranların ihtiyaç duyduğu özetleri üretir. Saf fonksiyonlar.
 // Kurallar masaüstü ve eski telefon köprüsüyle (mobil_koprusu.py) birebir aynıdır.
 import { etiket, baslik } from "./metin.js";
 import { sayi, tarihCoz, ayAnahtari, bugun, gunFarki, kucuk, sirala, aramaHazirla } from "./bicim.js";
@@ -215,20 +215,24 @@ export const aylaraGore = (liste, anahtar = (r) => r.tarih) => {
 // ── Ana sayfa özeti ─────────────────────────────────────────────────────────
 // Giden fatura gelir; gelen fatura, akaryakıt alımı (istasyona yapılan ödeme hariç), esnaf işlemleri ve servis ücretleri (Servis Puantajı) gider.
 // Öğrenci faturaları öğrenci adına kesilip Faturalar'da gelir olarak zaten durduğu için okul tahsilatları ayrıca gelire eklenmez.
-export function aylikGelirGider(faturalar, akaryakit, esnaflar, servisGider = new Map()) {
-  const aylik = new Map();
-  const ekle = (t, anahtar, tutar) => {
+// aylik: ay -> {gelir, gider}; kirilim: ay -> giderin kaynağı {fatura, akaryakit, esnaf, servis} (toplamları gideri verir).
+export function aylikHesap(faturalar, akaryakit, esnaflar, servisGider = new Map()) {
+  const aylik = new Map(), kirilim = new Map();
+  const ekle = (t, anahtar, tutar, kaynak) => {
     if (!t) return;
     const ay = ayAnahtari(t);
     const k = aylik.get(ay) || aylik.set(ay, { gelir: 0, gider: 0 }).get(ay);
     k[anahtar] += tutar;
+    if (anahtar === "gider") {
+      const q = kirilim.get(ay) || kirilim.set(ay, { fatura: 0, akaryakit: 0, esnaf: 0, servis: 0 }).get(ay);
+      q[kaynak] += tutar;
+    }
   };
-  for (const f of faturalar) ekle(f.tarih, faturaGelirMi(f) ? "gelir" : "gider", faturaIsaret(f) * f.toplam);
-  for (const r of akaryakit) if (!r.odeme) ekle(r.tarih, "gider", r.tutar);
-  for (const e of esnaflar) for (const i of e.islemler) if (!i.odeme) ekle(i.tarih, "gider", i.toplam);
-  for (const [ay, tutar] of servisGider) {
-    const k = aylik.get(ay) || aylik.set(ay, { gelir: 0, gider: 0 }).get(ay);
-    k.gider += tutar;
-  }
-  return aylik;
+  for (const f of faturalar) ekle(f.tarih, faturaGelirMi(f) ? "gelir" : "gider", faturaIsaret(f) * f.toplam, "fatura");
+  for (const r of akaryakit) if (!r.odeme) ekle(r.tarih, "gider", r.tutar, "akaryakit");
+  for (const e of esnaflar) for (const i of e.islemler) if (!i.odeme) ekle(i.tarih, "gider", i.toplam, "esnaf");
+  for (const [ay, tutar] of servisGider) ekle(new Date(Number(ay.slice(0, 4)), Number(ay.slice(5, 7)) - 1, 1), "gider", tutar, "servis");
+  return { aylik, kirilim };
 }
+
+export const aylikGelirGider = (...args) => aylikHesap(...args).aylik;

@@ -1,4 +1,4 @@
-// Ana sayfa grafikleri ve sayaç animasyonu. shadcn/ui Charts ve Tremor kurallarıyla: seri renkleri belirteçlerden (--g-gelir, --g-gider, --g-net),
+﻿// Ana sayfa grafikleri ve sayaç animasyonu. shadcn/ui Charts ve Tremor kurallarıyla: seri renkleri belirteçlerden (--g-gelir, --g-gider, --g-net),
 // dokununca ayrıntı okuması (tooltip karşılığı), lejant, ince ızgara, alan dolgusu. Çizim SVG; animasyonlar CSS geçişi ve hareket azaltmada kapanır.
 import { h } from "./ui.js";
 import { para, sayiYaz, ayAdi } from "./bicim.js";
@@ -144,6 +144,17 @@ export function trendGrafigi(seri, secildi = null) {
 }
 
 // Dönem dağılımı: gelirin ve giderin payı tek yığılmış çubukta; altında tutar ve yüzde (aynı bilgiyi ikinci bir büyük grafikle tekrarlamaz).
+// Giderin kaynağına göre bölünmüş tek çubuk ve her kaynak için tutar/yüzde satırı. parcalar: [{anahtar, ad, tutar}] (tutarlar > 0).
+export function giderDagilimi(parcalar) {
+  const top = parcalar.reduce((t, p) => t + p.tutar, 0);
+  const yuzde = (v) => `%${((v / top) * 100).toFixed(1).replace(".", ",")}`;
+  const kap = h("div", { class: "dagilim grafik" },
+    h("div", { class: "dagilim-cubuk", role: "img", "aria-label": parcalar.map((p) => `${p.ad} ${yuzde(p.tutar)}`).join(", ") },
+      parcalar.map((p) => h("i", { class: `k-${p.anahtar}`, style: `--w:${(p.tutar / top) * 100}` }))),
+    parcalar.map((p) => h("div", { class: `dagilim-satir k-${p.anahtar}` }, h("i"), h("span", {}, p.ad), h("strong", {}, tl0(p.tutar)), h("small", {}, yuzde(p.tutar)))));
+  canlandir(kap);
+  return kap;
+}
 export function dagilimCubugu(gelir, gider) {
   const top = gelir + gider;
   const g = (gelir / top) * 100;

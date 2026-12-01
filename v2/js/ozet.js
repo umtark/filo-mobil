@@ -1,4 +1,4 @@
-// Ana sayfa (Sistem Genel Özeti) hesapları: masaüstündeki update_dashboard ile aynı kurallar; arayüz bugun.js'dedir.
+﻿// Ana sayfa (Sistem Genel Özeti) hesapları: masaüstündeki update_dashboard ile aynı kurallar; arayüz bugun.js'dedir.
 import { ayAnahtari, ayEkle, bugun, para } from "./bicim.js";
 import { firmaAyniMi } from "./firma_suz.js";
 import { baslik } from "./metin.js";
@@ -45,10 +45,32 @@ export function kpiOzeti(secim, aylik, simdi = bugun()) {
   const onEk = ayAdi || (secim === "last_month" ? ayEtiketi(ayEkle(bu, -1)) : null)
     || (secim === "this_month" ? null : baslik(DONEMLER.find(([k]) => k === secim)?.[1] || "dash_period_last_12"));
   return {
-    gelir, gider,
+    gelir, gider, kiyas: ayAdi ? null : oncekiDonemKiyasi(secim, aylik, [ilk, son], gelir, gider),
     gelirBaslik: onEk ? `${onEk} ${baslik("gelir_lbl")}` : baslik("kpi_aylik_gelir"),
     giderBaslik: onEk ? `${onEk} ${baslik("gider_lbl")}` : baslik("kpi_aylik_gider"),
   };
+}
+
+// Önceki dönemle kıyas: seçili dönemin hemen öncesindeki aynı uzunlukta dönem (bu yıl seçiliyse geçen yılın aynı ayları). Önceki dönemde veri yoksa ya da "tümü" seçiliyse null.
+const KIYAS_ETIKET = { last_month: "Bir önceki aya göre", "6m": "Önceki 6 aya göre", "12m": "Önceki 12 aya göre", ytd: "Geçen yılın aynı dönemine göre" };
+const yuzdeFark = (yeni, eski) => (Math.abs(eski) < 0.005 ? null : ((yeni - eski) / Math.abs(eski)) * 100);
+function oncekiDonemKiyasi(secim, aylik, [ilk, son], gelir, gider) {
+  if (secim === "all" || secim === "this_month") return null;   // süren ay eksiktir: tam bir önceki ayla kıyaslamak yanıltır
+  let adet = 0;
+  for (let ay = ilk; ay <= son; ay = ayEkle(ay, 1)) adet++;
+  const kayma = secim === "ytd" ? 12 : adet;
+  let eskiGelir = 0, eskiGider = 0, veri = false;
+  for (const [ay, k] of aylik) if (ay >= ayEkle(ilk, -kayma) && ay <= ayEkle(son, -kayma)) { eskiGelir += k.gelir; eskiGider += k.gider; veri = true; }
+  if (!veri) return null;
+  return { etiket: KIYAS_ETIKET[secim] || KIYAS_ETIKET["12m"], net: yuzdeFark(gelir - gider, eskiGelir - eskiGider), gelir: yuzdeFark(gelir, eskiGelir), gider: yuzdeFark(gider, eskiGider) };
+}
+
+// Giderin kaynağına göre dağılımı (ayın ya da dönemin toplamı): [{ad, anahtar, tutar}] büyükten küçüğe, tutarı 0 olanlar çıkarılır.
+export const GIDER_KAYNAKLARI = [["fatura", "Gelen faturalar"], ["akaryakit", "Akaryakıt"], ["esnaf", "Esnaf"], ["servis", "Servis ücretleri"]];
+export function giderKirilimi(kirilim, aylar) {
+  const t = { fatura: 0, akaryakit: 0, esnaf: 0, servis: 0 };
+  for (const ay of aylar) { const k = kirilim.get(ay); if (k) for (const a of Object.keys(t)) t[a] += k[a]; }
+  return GIDER_KAYNAKLARI.map(([anahtar, ad]) => ({ anahtar, ad, tutar: t[anahtar] })).filter((x) => x.tutar > 0).sort((a, b) => b.tutar - a.tutar);
 }
 
 // Python str.title(): her harf grubunun ilk harfi büyük, kalanı küçük.
