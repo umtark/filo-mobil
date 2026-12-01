@@ -1,4 +1,4 @@
-// Masaüstündeki araç ve iç hizmet çıktılarının karşılığı: araç listesi (PDF/Excel), iç hizmet raporu (PDF/Excel, formüllü).
+﻿// Masaüstündeki araç ve iç hizmet çıktılarının karşılığı: araç listesi (PDF/Excel), iç hizmet raporu (PDF/Excel, formüllü).
 import { sayiTr, tl, gg, matris, genislikler, toplamla, tarihSirasi } from "./cikti_yardim.js";
 import { tarihCoz, sayi } from "./bicim.js";
 
@@ -171,7 +171,13 @@ function icVeri(ctx, liste) {
   return l;
 }
 
-function icAralik(l) {
+// Başlık aralığı: "Aralık" dönemi seçilmişse seçilen tarihler yazılır (1-15 ya da 16-30/31 gibi); aksi halde masaüstündeki gibi ilk kaydın günü - ayın son günü.
+function icAralik(l, donem = {}) {
+  const { bas, bit } = donem;
+  if (bas && bit) {
+    return bas.getMonth() === bit.getMonth() && bas.getFullYear() === bit.getFullYear()
+      ? `${p2(bas.getDate())}-${p2(bit.getDate())}.${p2(bit.getMonth() + 1)}.${bit.getFullYear()}` : `${gg(bas)}-${gg(bit)}`;
+  }
   const ilk = l[0].tarih, son = l[l.length - 1].tarih;
   const bitis = new Date(son.getFullYear(), son.getMonth() + 1, 0);
   return ilk.getMonth() === bitis.getMonth() && ilk.getFullYear() === bitis.getFullYear()
@@ -195,7 +201,7 @@ const yerSirasi = (a, b) => (/ADANA/.test(buyuk(a)) ? 1 : 0) - (/ADANA/.test(buy
 
 export function icHizmetPdf(ctx, liste) {
   const l = icVeri(ctx, liste), b = ctx.belge;
-  const aralik = icAralik(l);
+  const aralik = icAralik(l, ctx.donem);
   ctx.ust(`İÇ HİZMETLER RAPORU ${aralik}`, { donem: false });
   const w = [24, 62, 38, 58, 190, 126, 108, 32, 64, 32, 60];
   const ad = ["No", "Tarih", "Saat", "Plaka", "Personel", "Gidilen Yer", "Açıklama", "Kişi", "Ücret (₺)", "Fiş", "Kişi Başı (₺)"];
@@ -234,7 +240,7 @@ function guzergahSirasi(f) {
 
 export function icHizmetXlsx(ctx, liste, fiyatlar = []) {
   const l = icVeri(ctx, liste);
-  const aralik = icAralik(l);
+  const aralik = icAralik(l, ctx.donem);
   const rotalar = [...new Map(fiyatlar.filter((f) => dolu(f.guzergah)).map((f) => [buyuk(f.guzergah), { ad: buyuk(f.guzergah), fiyat: sayi(f.birim_fiyat) || 0 }])).values()]
     .sort((a, b) => { const x = guzergahSirasi({ guzergah: a.ad }), y = guzergahSirasi({ guzergah: b.ad }); return x[0] - y[0] || x[1] - y[1] || sirala(x[2], y[2]); });
   const R = rotalar.length, ilkRota = 7, tutarCol = ilkRota + R, yerCol = tutarCol + 1, acikCol = tutarCol + 2, fisCol = tutarCol + 3, kbCol = tutarCol + 4, d0 = tutarCol + 5, sonCol = d0 + BOLUMLER.length * 2 - 1;
