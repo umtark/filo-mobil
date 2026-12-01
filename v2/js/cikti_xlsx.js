@@ -1,6 +1,6 @@
 // Gerçek .xlsx dosyası üretir (bağımlılık yok): hücre biçimleri, kenarlıklar, birleştirme, sütun genişliği, sabit başlık, süzgeç.
 // sayfa = { ad, genislik: [karakter], satirlar: [[hucre]], birlestir: [[satir1, sutun1, satir2, sutun2]], dondur: satirSayisi, filtre: [s1, c1, s2, c2], yatay }
-// hucre = deger | { v, f (formül, "=" olmadan), b (kalın), renk, arka, kenar, fmt, hiza, dikey, sar, boyut, i (italik) }   (satır/sütun numaraları 1'den başlar)
+// hucre = deger | { v, f (formül, "=" olmadan), b (kalın), renk, arka, kenar (true ya da { renk, stil, sol, sag, ust, alt }), fmt, hiza, dikey, sar, boyut, i (italik), yazi (yazı tipi adı), acik }   (satır/sütun numaraları 1'den başlar)
 // sayfa ayrıca: yukseklik { satırNo: punto }, sekmeRenk, koruma (true: parolasız sayfa koruması; hücrede acik: true düzenlenebilir bırakır)
 const FONT = "Nunito";
 const FORMATLAR = { para: "#,##0.00", sayi: "#,##0", ondalik: "0.00", yuzde: "0.00%", metin: "@" };
@@ -60,10 +60,17 @@ function stilDefteri() {
   const renk = (r) => String(r).replace("#", "").toUpperCase().padStart(6, "0");
   function stil(o) {
     if (!o) return 0;
-    const f = indeks(yazilar, [o.b, o.i, o.renk, o.boyut].join("|"),
-      `<font>${o.b ? "<b/>" : ""}${o.i ? "<i/>" : ""}<sz val="${o.boyut || 11}"/>${o.renk ? `<color rgb="FF${renk(o.renk)}"/>` : ""}<name val="${FONT}"/></font>`);
+    const f = indeks(yazilar, [o.b, o.i, o.renk, o.boyut, o.yazi].join("|"),
+      `<font>${o.b ? "<b/>" : ""}${o.i ? "<i/>" : ""}<sz val="${o.boyut || 11}"/>${o.renk ? `<color rgb="FF${renk(o.renk)}"/>` : ""}<name val="${o.yazi || FONT}"/></font>`);
     const d = o.arka ? indeks(dolgular, "d" + o.arka, `<fill><patternFill patternType="solid"><fgColor rgb="FF${renk(o.arka)}"/><bgColor indexed="64"/></patternFill></fill>`) : 0;
-    const k = o.kenar ? indeks(kenarlar, "k", `<border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border>`) : 0;
+    // kenar: true (siyah ince, dört yan) ya da { renk, stil, sol, sag, ust, alt } (yanlar varsayılan açık; false verilen yan çizilmez)
+    let k = 0;
+    if (o.kenar === true) k = indeks(kenarlar, "k", `<border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border>`);
+    else if (o.kenar && typeof o.kenar === "object") {
+      const e = o.kenar, st = e.stil || "thin", rn = renk(e.renk || "000000");
+      const yan = (ad, acik) => (acik === false ? `<${ad}/>` : `<${ad} style="${st}"><color rgb="FF${rn}"/></${ad}>`);
+      k = indeks(kenarlar, "k" + JSON.stringify([st, rn, e.sol, e.sag, e.ust, e.alt]), `<border>${yan("left", e.sol)}${yan("right", e.sag)}${yan("top", e.ust)}${yan("bottom", e.alt)}<diagonal/></border>`);
+    }
     const kod = o.fmt ? (FORMATLAR[o.fmt] || o.fmt) : "";
     let fid = 0;
     if (kod) {

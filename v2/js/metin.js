@@ -350,6 +350,8 @@ const METIN = {
   "platform_mobil": "Mobil",
   "once": "önce",
   "dk": "dk",
+  "ic_col_no": "No",
+  "tarih": "Tarih",
   "esnaf_sayfa_baslik": "Esnaf Yönetim Paneli",
   "esnaf_dash_kalan_bakiye": "Güncel Kalan Bakiye",
   "esnaf_filter_tumu": "Tümü",

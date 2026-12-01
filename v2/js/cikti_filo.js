@@ -148,10 +148,7 @@ export function aracPdf(ctx, araclar) {
 }
 
 // ════════════════════════════ İÇ HİZMET ════════════════════════════
-const BOLUMLER = ["ÜRETİM", "GÜVENLİK", "IK", "BAKIM", "LOJİSTİK", "KALİTE", "CISG", "IT", "AGRO", "PROJE", "SATIN ALMA"];
-const BOLUM_RENK = ["808080", "AEAAAA", "ACB9CA", "F8CBAD", "FFD966", "C6E0B4", "C9C9C9", "A9D08E", "D9D9D9", "2E75B6", "FFFFFF"];
-const MASRAF = { "ÜRETİM": "32010", "GÜVENLİK": "32230", IK: "32230", BAKIM: "32020", "LOJİSTİK": "32060", "KALİTE": "32040", CISG: "32030", IT: "32210", AGRO: "32130", PROJE: "", "SATIN ALMA": "32110" };
-
+// Excel çıktısı cikti_ic_xlsx.js'dedir (masaüstüyle birebir düzen).
 export function aciklamaNorm(aciklama, yer) {
   let t = buyuk(aciklama);
   const y = buyuk(yer);
@@ -233,109 +230,4 @@ export function icHizmetPdf(ctx, liste) {
   });
 }
 
-function guzergahSirasi(f) {
-  const ad = buyuk(f.guzergah), tip = [29, 19, 4].findIndex((t) => new RegExp(`\\b${t}\\b`).test(ad));
-  return [/ADANA/.test(ad) ? 1 : 0, tip < 0 ? 9 : tip, ad];
-}
-
-export function icHizmetXlsx(ctx, liste, fiyatlar = []) {
-  const l = icVeri(ctx, liste);
-  const aralik = icAralik(l, ctx.donem);
-  const rotalar = [...new Map(fiyatlar.filter((f) => dolu(f.guzergah)).map((f) => [buyuk(f.guzergah), { ad: buyuk(f.guzergah), fiyat: sayi(f.birim_fiyat) || 0 }])).values()]
-    .sort((a, b) => { const x = guzergahSirasi({ guzergah: a.ad }), y = guzergahSirasi({ guzergah: b.ad }); return x[0] - y[0] || x[1] - y[1] || sirala(x[2], y[2]); });
-  const R = rotalar.length, ilkRota = 7, tutarCol = ilkRota + R, yerCol = tutarCol + 1, acikCol = tutarCol + 2, fisCol = tutarCol + 3, kbCol = tutarCol + 4, d0 = tutarCol + 5, sonCol = d0 + BOLUMLER.length * 2 - 1;
-  const harf = (n) => { let s = ""; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
-  const m = matris(), bir = [];
-  const ilk = 6, son = ilk + l.length - 1;
-  BOLUMLER.forEach((ad, k) => { m.koy(1, d0 + k * 2, { v: ad, b: true, arka: BOLUM_RENK[k], hiza: "orta", kenar: true }); m.koy(1, d0 + k * 2 + 1, { v: "", arka: BOLUM_RENK[k], kenar: true }); bir.push([1, d0 + k * 2, 1, d0 + k * 2 + 1]); });
-  m.koy(3, 1, { v: `${ctx.firma ? ctx.firma + " | " : ""}İÇ HİZMETLER — ${aralik}`, b: true, boyut: 14, hiza: "orta", arka: "#D9E1F2" });
-  for (let c = 2; c <= kbCol; c++) m.koy(3, c, { v: "", arka: "#D9E1F2" });
-  bir.push([3, 1, 3, kbCol]);
-  m.koy(3, d0, { v: "DEPARTMAN BÜTÇE PAYI", b: true, boyut: 12, hiza: "orta", arka: "#D9E1F2" });
-  for (let c = d0 + 1; c <= sonCol; c++) m.koy(3, c, { v: "", arka: "#D9E1F2" });
-  bir.push([3, d0, 3, sonCol]);
-  const baslik = ["NO", "TARİH", "SAAT", "PLAKA", "ADI SOYADI", "KİŞİ SAYISI", ...rotalar.map((x) => x.ad), "TUTAR", "GİDİLEN YER", "AÇIKLAMA", "FİŞ NO", "KİŞİ BAŞI TUTAR"];
-  baslik.forEach((x, i) => m.koy(4, i + 1, { v: x, b: true, hiza: "orta", sar: true, kenar: true, arka: "#D9E1F2" }));
-  BOLUMLER.forEach((_, k) => { m.koy(4, d0 + k * 2, { v: "SAYI", b: true, hiza: "orta", kenar: true, arka: "#D9E1F2" }); m.koy(4, d0 + k * 2 + 1, { v: "TUTAR", b: true, hiza: "orta", kenar: true, arka: "#D9E1F2" }); });
-  m.koy(5, 5, { v: "BİRİM FİYAT", b: true, hiza: "sag", kenar: true });
-  rotalar.forEach((x, j) => m.koy(5, ilkRota + j, { v: x.fiyat, b: true, kenar: true, arka: "#E6B8B7", fmt: '#,##0.00 "₺"', hiza: "sag" }));
-  const para = '#,##0.00 "₺"';
-  l.forEach((r, i) => {
-    const y = ilk + i, zemin = i % 2 ? "#F2F2F2" : "#FFFFFF", c = (v, ek = {}) => ({ v, kenar: true, arka: zemin, ...ek });
-    const rota = rotalar.findIndex((x) => x.ad === buyuk(r.guzergah));
-    m.koy(y, 1, c(i + 1, { hiza: "orta" }));
-    m.koy(y, 2, c(gg(r.tarih), { hiza: "orta" }));
-    m.koy(y, 3, c(r.saat, { hiza: "orta" }));
-    m.koy(y, 4, c(r.plaka, { hiza: "orta" }));
-    m.koy(y, 5, c(r.personel || r.sofor));
-    m.koy(y, 6, c(r.kisi, { hiza: "orta" }));
-    rotalar.forEach((_, j) => m.koy(y, ilkRota + j, j === rota && r.tutar > 0 ? c(r.tutar, { arka: "#E6B8B7", fmt: para, hiza: "sag" }) : c("")));
-    m.koy(y, tutarCol, R && rota >= 0 ? c(0, { f: `SUM(${harf(ilkRota)}${y}:${harf(ilkRota + R - 1)}${y})`, v: r.tutar, fmt: para, hiza: "sag", b: true }) : c(r.tutar, { fmt: para, hiza: "sag", b: true }));
-    m.koy(y, yerCol, c(r.yer));
-    m.koy(y, acikCol, c(aciklamaNorm(r.aciklama, r.yer)));
-    m.koy(y, fisCol, c(r.fis, { hiza: "orta" }));
-    m.koy(y, kbCol, c(0, { f: `IF(F${y}>0,${harf(tutarCol)}${y}/F${y},0)`, v: r.kisi > 0 ? r.tutar / r.kisi : 0, fmt: para, hiza: "sag" }));
-    const pay = bolumPaylari(r), kb = r.kisi > 0 ? r.tutar / r.kisi : 0;
-    BOLUMLER.forEach((ad, k) => {
-      const sayi = Number((r.bolumDagilim || {})[ad]) || 0;
-      m.koy(y, d0 + k * 2, c(sayi > 0 ? sayi : "", { hiza: "orta", acik: true }));
-      m.koy(y, d0 + k * 2 + 1, sayi > 0 ? c(0, { f: `IF(${harf(d0 + k * 2)}${y}>0,${harf(d0 + k * 2)}${y}*${harf(kbCol)}${y},"")`, v: kb * sayi, fmt: para, hiza: "sag" }) : c(""));
-      void pay;
-    });
-  });
-  const rt = son + 1, topla = (col, v, ek = {}) => m.koy(rt, col, { f: `SUM(${harf(col)}${ilk}:${harf(col)}${son})`, v, b: true, kenar: true, fmt: para, hiza: "sag", ...ek });
-  m.koy(rt, 1, { v: "TOPLAMLAR", b: true, hiza: "orta", kenar: true, arka: "#D9E1F2" });
-  for (let c = 2; c <= 5; c++) m.koy(rt, c, { v: "", kenar: true, arka: "#D9E1F2" });
-  bir.push([rt, 1, rt, 5]);
-  m.koy(rt, 6, { f: `SUM(F${ilk}:F${son})`, v: toplamla(l, (r) => r.kisi), b: true, kenar: true, hiza: "orta" });
-  const rotaToplam = rotalar.map((x) => toplamla(l.filter((r) => buyuk(r.guzergah) === x.ad), (r) => r.tutar));
-  const rotaSefer = rotalar.map((x) => l.filter((r) => buyuk(r.guzergah) === x.ad && r.tutar > 0).length);
-  rotalar.forEach((_, j) => topla(ilkRota + j, rotaToplam[j], { arka: "#AEAAAA" }));
-  topla(tutarCol, toplamla(l, (r) => r.tutar), { arka: "#AEAAAA" });
-  const bolumTutar = BOLUMLER.map((ad) => toplamla(l, (r) => { const s = Number((r.bolumDagilim || {})[ad]) || 0; return s > 0 && r.kisi > 0 ? r.tutar / r.kisi * s : 0; }));
-  BOLUMLER.forEach((ad, k) => {
-    m.koy(rt, d0 + k * 2, { f: `SUM(${harf(d0 + k * 2)}${ilk}:${harf(d0 + k * 2)}${son})`, v: toplamla(l, (r) => Number((r.bolumDagilim || {})[ad]) || 0), b: true, kenar: true, arka: "#70AD47", hiza: "orta" });
-    topla(d0 + k * 2 + 1, bolumTutar[k], { arka: "#70AD47" });
-  });
-  m.koy(rt + 1, 5, { v: "GÜZERGAH", b: true, hiza: "sag" });
-  rotalar.forEach((x, j) => m.koy(rt + 1, ilkRota + j, { v: x.ad, b: true, hiza: "orta", sar: true, kenar: true }));
-  m.koy(rt + 2, 5, { v: "SEFER SAYISI", b: true, hiza: "sag" });
-  rotalar.forEach((_, j) => m.koy(rt + 2, ilkRota + j, { f: `COUNTIF(${harf(ilkRota + j)}${ilk}:${harf(ilkRota + j)}${son},">0")`, v: rotaSefer[j], b: true, kenar: true, arka: "#70AD47", hiza: "orta" }));
-  let y = rt + 4;
-  ["YER", "SEFER", "FİYAT", "TUTAR"].forEach((x, i) => m.koy(y, 5 + i, { v: x, b: true, renk: "#ffffff", arka: "#334155", hiza: "orta", kenar: true }));
-  const aBas = y + 1;
-  // Masaüstüyle aynı: SEFER = güzergah sütunundaki dolu satır sayısı (COUNTIF), TUTAR = SEFER × FİYAT.
-  rotalar.forEach((x, j) => {
-    y++;
-    const rl = harf(ilkRota + j);
-    m.koy(y, 5, { v: x.ad, kenar: true });
-    m.koy(y, 6, { f: `COUNTIF(${rl}${ilk}:${rl}${son},">0")`, v: rotaSefer[j], kenar: true, hiza: "orta", b: true, arka: "#92D050" });
-    m.koy(y, 7, { v: x.fiyat, kenar: true, fmt: para, hiza: "sag", arka: "#E6B8B7" });
-    m.koy(y, 8, { f: `F${y}*G${y}`, v: rotaSefer[j] * x.fiyat, kenar: true, fmt: para, hiza: "sag" });
-  });
-  if (R) {
-    y++;
-    m.koy(y, 5, { v: "TOPLAM", b: true, kenar: true, arka: "#F2F2F2" });
-    m.koy(y, 6, { v: "", kenar: true, arka: "#F2F2F2" });
-    m.koy(y, 7, { v: "", kenar: true, arka: "#F2F2F2" });
-    m.koy(y, 8, { f: `SUM(H${aBas}:H${y - 1})`, v: rotaSefer.reduce((t, s, j) => t + s * rotalar[j].fiyat, 0), b: true, renk: "#ffffff", arka: "#70AD47", kenar: true, fmt: para, hiza: "sag" });
-  }
-  y += 2;
-  ["DEPARTMAN", "TUTAR", "MASRAF MERKEZİ"].forEach((x, i) => m.koy(y, 5 + i, { v: x, b: true, renk: "#ffffff", arka: "#334155", hiza: "orta", kenar: true }));
-  // DEPARTMAN TUTAR = ana tablodaki ilgili bölümün TOPLAMLAR hücresi; en altta tüm bölüm sütunlarının toplamı.
-  BOLUMLER.forEach((ad, k) => {
-    y++;
-    m.koy(y, 5, { v: ad, kenar: true, arka: `#${BOLUM_RENK[k]}` });
-    m.koy(y, 6, { f: `${harf(d0 + k * 2 + 1)}${rt}`, v: bolumTutar[k], kenar: true, fmt: para, hiza: "sag", arka: "#70AD47" });
-    m.koy(y, 7, { v: MASRAF[ad] || "", kenar: true, hiza: "orta" });
-  });
-  y++;
-  m.koy(y, 5, { v: "TOPLAMLAR", b: true, kenar: true, arka: "#F2F2F2" });
-  m.koy(y, 6, { f: `SUM(${BOLUMLER.map((_, k) => `${harf(d0 + k * 2 + 1)}${ilk}:${harf(d0 + k * 2 + 1)}${son}`).join(",")})`, v: toplamla(bolumTutar, (x) => x), b: true, kenar: true, fmt: para, hiza: "sag", arka: "#F2F2F2" });
-  m.koy(y, 7, { v: "", kenar: true, arka: "#F2F2F2" });
-  const genislik = [6, 11, 8, 13, 30, 13, ...rotalar.map(() => 13), 14, 24, 18, 10, 14, ...BOLUMLER.flatMap(() => [7, 13])];
-  return [{
-    ad: "İç Hizmetler", satirlar: m.satirlar(), birlestir: bir, genislik, dondur: 5, sekmeRenk: "#0E9B9B", koruma: true,
-    yukseklik: { 4: 45 },
-  }];
-}
+export { icHizmetXlsx } from "./cikti_ic_xlsx.js";
