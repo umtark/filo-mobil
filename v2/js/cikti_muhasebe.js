@@ -7,7 +7,7 @@ import { faturaGelirMi, faturaIsaret } from "./hesap.js";
 const p2 = (n) => String(n).padStart(2, "0");
 const YOK = "Dışa aktarılacak kayıt yok.";
 const sirala = (a, b) => String(a ?? "").localeCompare(String(b ?? ""), "tr", { sensitivity: "base" });
-const bitisTarihi = (donem) => (donem.ay ? new Date(Number(donem.ay.slice(0, 4)), Number(donem.ay.slice(5, 7)), 0, 23, 59, 59) : null);
+const bitisTarihi = (donem) => donem.son || null;
 const sayfaAdi = (ad, kullanilan) => {
   let t = String(ad || "Sayfa").replace(/[\\/?*[\]:]/g, " ").trim().slice(0, 28) || "Sayfa";
   let n = t, i = 2;
@@ -138,7 +138,7 @@ function esnafSatirlari(e, ctx) {
   const kro = e.islemler.map((i, idx) => ({ ...i, idx })).sort((a, b) => tarihSirasi(a, b) || a.idx - b.idx);
   const bitis = bitisTarihi(donem);
   const iso = (t) => `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`;
-  const icinde = (t) => (donem.ay ? donem.icinde(t) : !t || ((!suz.bas || iso(t) >= suz.bas) && (!suz.bit || iso(t) <= suz.bit)));
+  const icinde = (t) => (donem.sinirli ? donem.icinde(t) : !t || ((!suz.bas || iso(t) >= suz.bas) && (!suz.bit || iso(t) <= suz.bit)));
   let bak = 0, kalan = 0;
   const hepsi = kro.map((i) => {
     bak += i.odeme ? -i.toplam : i.toplam;
@@ -163,7 +163,7 @@ function donemMetni(ctx) {
   const suz = ctx.esnafSuzgec || {};
   const tr = (s) => (s ? s.split("-").reverse().join(".") : "");
   let aralik = ctx.donem.etiket;
-  if (!ctx.donem.ay && (suz.bas || suz.bit)) aralik = `${tr(suz.bas) || "…"} - ${tr(suz.bit) || "…"}`;
+  if (!ctx.donem.sinirli && (suz.bas || suz.bit)) aralik = `${tr(suz.bas) || "…"} - ${tr(suz.bit) || "…"}`;
   const tip = suz.tip === "islem" ? `  |  ${me("esnaf_filter_sadece_islem")}` : suz.tip === "odeme" ? `  |  ${me("esnaf_filter_sadece_odeme")}` : "";
   return `Dönem: ${aralik}${tip}`;
 }

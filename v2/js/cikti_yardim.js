@@ -1,5 +1,5 @@
 // Çıktı raporlarının ortak, tarayıcıdan bağımsız yardımcıları (sayı/tarih biçimi, dönem süzgeci, Excel matris yardımcıları).
-import { ayAnahtari, ayEkle, bugun } from "./bicim.js";
+import { ayAnahtari, ayEkle, bugun, tarihCoz } from "./bicim.js";
 
 const p2 = (n) => String(n).padStart(2, "0");
 
@@ -15,12 +15,25 @@ export const tl = (v, ondalik = 2) => `${sayiTr(v, ondalik)} ₺`;
 export const gg = (d) => (d ? `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()}` : "");
 export const ggSaat = (d = new Date()) => `${gg(d)} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
 
-// Dönem seçimi: Tüm Kayıtlar / Bu Ay / Geçen Ay / Ay Seç (masaüstündeki dışa aktarma penceresiyle aynı).
-export function donemCoz({ tur = "tumu", ay = "" } = {}) {
+// Dönem seçimi: Tüm Kayıtlar / Bu Ay / Geçen Ay / Ay Seç (masaüstündeki dışa aktarma penceresiyle aynı) + serbest Tarih Aralığı.
+// sinirli: tüm kayıtlar dışında bir süzgeç var; son: dönemin son anı (bakiyeler bu tarihe kadar hesaplanır), tüm kayıtlarda null.
+// Aralıkta başlangıç ya da bitiş boş bırakılabilir (o yön sınırsız).
+export function donemCoz({ tur = "tumu", ay = "", bas = "", bit = "" } = {}) {
+  if (tur === "aralik") {
+    const b = tarihCoz(bas), e = tarihCoz(bit);
+    if (b && e && b > e) throw new Error("Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+    const etiket = b && e ? `${gg(b)} - ${gg(e)}` : b ? `${gg(b)} ve sonrası` : e ? `${gg(e)} ve öncesi` : "Tüm Kayıtlar";
+    return {
+      ay: "", bas: b, bit: e, etiket, sinirli: Boolean(b || e),
+      son: e ? new Date(e.getFullYear(), e.getMonth(), e.getDate(), 23, 59, 59) : null,
+      icinde: (tarih) => (!b && !e) || Boolean(tarih && (!b || tarih >= b) && (!e || tarih <= e)),
+    };
+  }
   const simdi = ayAnahtari(bugun());
   const hedef = tur === "bu" ? simdi : tur === "gecen" ? ayEkle(simdi, -1) : tur === "ay" && /^\d{4}-\d{2}$/.test(ay) ? ay : "";
   return {
-    ay: hedef,
+    ay: hedef, sinirli: Boolean(hedef),
+    son: hedef ? new Date(Number(hedef.slice(0, 4)), Number(hedef.slice(5, 7)), 0, 23, 59, 59) : null,
     etiket: hedef ? `${hedef.slice(5)}.${hedef.slice(0, 4)}` : "Tüm Kayıtlar",
     icinde: (tarih) => !hedef || Boolean(tarih && ayAnahtari(tarih) === hedef),
   };
