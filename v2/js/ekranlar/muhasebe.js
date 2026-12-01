@@ -23,7 +23,9 @@ export const akaryakitSayfasi = async () => h("div", { class: "sayfa" }, await a
 // ── Faturalar ───────────────────────────────────────────────────────────────
 async function faturaEkrani(alt = "tum") {
   if (alt === "ozet") return faturaOzeti();
-  const liste = (await veri.faturalar()).slice().sort((a, b) => (b.tarih ? b.tarih.getTime() : 0) - (a.tarih ? a.tarih.getTime() : 0));
+  // En yeni fatura üstte; aynı gün kesilenlerde (tarihte saat tutulmaz) fatura numarası büyük olan (son kesilen) üstte.
+  const liste = (await veri.faturalar()).slice().sort((a, b) => (b.tarih ? b.tarih.getTime() : 0) - (a.tarih ? a.tarih.getTime() : 0)
+    || String(b.no).localeCompare(String(a.no), "tr", { numeric: true }));
   const d = durum.fatura;
   d.tip = { tum: "hepsi", gelen: "gelen", giden: "giden" }[alt] || "hepsi";   // Tüm Kayıtlar / Gelen / Giden: masaüstündeki sekmeler
   const sonuc = h("div");
