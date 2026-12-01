@@ -42,12 +42,26 @@ function onbellekli(anahtar, getir) {
 const sonDegisim = async (tablo) => ((await api.sorgu(`${tablo}?select=guncelleme&isletme_id=eq.${baglam.isletme}&order=guncelleme.desc&limit=1`))[0] || {}).guncelleme || "";
 
 // Yüklü tablolardan başkası tarafından (masaüstü ya da başka telefon) değiştirilenleri bulur, önbelleklerini düşürür ve adlarını döndürür.
+// Tüm yüklü tablolar tek istekte sorulur (degisim.sql uygulanmamışsa tablo başına ayrı sorguya düşülür).
+let topluSorguYok = false;
+const farkliZaman = (yeni, eski) => Boolean(yeni) && yeni !== eski && Date.parse(yeni) !== Date.parse(eski);
 export async function degisenTablolar() {
   if (!baglam.isletme) return [];
   const degisen = [];
-  await Promise.all([...izlenen].map(async ([tablo, eski]) => {
-    try { const yeni = await sonDegisim(tablo); if (yeni && yeni !== eski) degisen.push(tablo); } catch { /* bir sonraki turda yeniden denenir */ }
-  }));
+  const tablolar = [...izlenen];
+  if (!tablolar.length) return degisen;
+  let toplu = null;
+  if (!topluSorguYok) {
+    try { toplu = await api.rpc("tablo_degisimleri", { p_isletme: baglam.isletme, p_tablolar: tablolar.map(([t]) => t) }); }
+    catch (e) { if (e.durum === 404 || e.durum === 400) topluSorguYok = true; }
+  }
+  if (toplu && typeof toplu === "object") {
+    for (const [tablo, eski] of tablolar) if (farkliZaman(toplu[tablo], eski)) degisen.push(tablo);
+  } else if (topluSorguYok) {
+    await Promise.all(tablolar.map(async ([tablo, eski]) => {
+      try { if (farkliZaman(await sonDegisim(tablo), eski)) degisen.push(tablo); } catch { /* bir sonraki turda yeniden denenir */ }
+    }));
+  }
   for (const t of degisen) bayatla(t);
   if (degisen.includes("okul_ogrenciler")) onbellek.delete("ayarlar");   // dönem geçişi öğrencileri ve seçili dönem ayarını birlikte değiştirir
   return degisen;

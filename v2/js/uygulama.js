@@ -1,4 +1,4 @@
-// Uygulama kabuğu: açılış, giriş, soldan açılan menü (masaüstündeki yan menü), sekme değişimi.
+﻿// Uygulama kabuğu: açılış, giriş, soldan açılan menü (masaüstündeki yan menü), sekme değişimi.
 import * as api from "./api.js";
 import * as veri from "./veri.js";
 import { marka, markaDinle, markaOnbellektenYukle, sirketBaslangici, sirketBilgisiYukle, sirketKaydet } from "./marka.js";
@@ -392,10 +392,22 @@ async function canliTazele() {
 // Yönetici yetkiyi değiştirince ya da hesabı kaldırınca açık oturum yeniden giriş beklemeden güncellenir.
 let yetkiKontrolSuruyor = false;
 let sonYetkiKontrolu = 0;
-const YETKI_ARALIGI = 30000;   // tam kontrol (yetki, lisans, değişen tablolar) en sık 30 sn'de bir; 10 sn'lik zamanlayıcı yalnızca engelli ekranı açık tutar
+const YETKI_ARALIGI = 30000;   // tam kontrol (yetki, değişen tablolar) en sık 30 sn'de bir; 10 sn'lik zamanlayıcı yalnızca engelli ekranı açık tutar
+const BOSTA_ARALIK = 120000;   // 3 dakikadır ekrana dokunulmadıysa kontrol 2 dakikada bir yapılır (veri tüketimi); dokunuşta hemen yenilenir
+const DURUM_ARALIGI = 120000;  // lisans/bakım durumu en sık 2 dakikada bir sorulur
+let sonEtkilesim = Date.now();
+let sonDurumKontrolu = 0;
+for (const ad of ["pointerdown", "keydown", "touchstart", "wheel"]) {
+  window.addEventListener(ad, () => {
+    const bostaydi = Date.now() - sonEtkilesim > 180000;
+    sonEtkilesim = Date.now();
+    if (bostaydi) yetkiIzle(true);
+  }, { passive: true, capture: true });
+}
 async function yetkiIzle(zorla = false) {
   if ((!kabukAcik && !durumAcik) || yetkiKontrolSuruyor || document.hidden) return;
-  if (!durumAcik && zorla !== true && Date.now() - sonYetkiKontrolu < YETKI_ARALIGI - 1000) return;
+  const aralik = Date.now() - sonEtkilesim > 180000 ? BOSTA_ARALIK : YETKI_ARALIGI;
+  if (!durumAcik && zorla !== true && Date.now() - sonYetkiKontrolu < aralik - 1000) return;
   sonYetkiKontrolu = Date.now();
   yetkiKontrolSuruyor = true;
   try {
@@ -412,7 +424,9 @@ async function yetkiIzle(zorla = false) {
     okunmamisTazele();
     const durum = await veri.yetkiKontrol();
     if (!kabukAcik) return;
-    const yeniDurum = await veri.durumTazele();
+    const durumSirasi = zorla === true || Date.now() - sonDurumKontrolu >= DURUM_ARALIGI;
+    if (durumSirasi) sonDurumKontrolu = Date.now();
+    const yeniDurum = durumSirasi ? await veri.durumTazele() : null;
     if (yeniDurum) return durumGoster(yeniDurum);
     if (durum === "kaldirildi") {
       veri.kopyalariSil(); api.cikisYap(); veri.onbellekTemizle(); kullanicilar.cevrimiciSifirla(); aktif = null; tumDetaylariKapat();
