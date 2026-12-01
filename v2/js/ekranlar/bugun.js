@@ -3,6 +3,7 @@
 import { h, kart, kartBasligi, satir, cipler, bosDurum, yukleniyor, hataGoster, sayfalamali } from "../ui.js";
 import * as veri from "../veri.js";
 import { aylikGelirGider, okulToplam } from "../hesap.js";
+import { servisGiderleri } from "../puantaj.js";
 import { para, bugun, tarihYaz, ayAdi } from "../bicim.js";
 import { durum as okulDurumu } from "./okul.js";
 import { aracAc, aracDurumu } from "./filo.js";
@@ -63,8 +64,16 @@ const donemCipleri = (secili, sec) => {
 };
 
 async function aylikVeri() {
-  const [faturalar, akaryakit, esnaflar] = await Promise.all([veri.faturalar(), veri.akaryakit(), veri.esnaflar()]);
-  return aylikGelirGider(faturalar, akaryakit, esnaflar);
+  const [faturalar, akaryakit, esnaflar, servisGider] = await Promise.all([veri.faturalar(), veri.akaryakit(), veri.esnaflar(), servisGiderleriYukle()]);
+  return aylikGelirGider(faturalar, akaryakit, esnaflar, servisGider);
+}
+
+// Servis ücretleri okul verisinden gelir; okul izni olmayan kullanıcıda okunamazsa gider hesabı servissiz devam eder.
+async function servisGiderleriYukle() {
+  try {
+    const [ham, ayar] = await Promise.all([veri.hamListe("okul_ogrenciler"), veri.ayarlar().catch(() => ({}))]);
+    return servisGiderleri(ham.filter((s) => String(s.id).startsWith("srv_")), ayar);
+  } catch { return new Map(); }
 }
 
 // ── Dönem özeti ─────────────────────────────────────────────────────────────
