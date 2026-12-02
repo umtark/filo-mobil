@@ -1,7 +1,7 @@
-﻿// Ana sayfa grafikleri ve sayaç animasyonu. shadcn/ui Charts ve Tremor kurallarıyla: seri renkleri belirteçlerden (--g-gelir, --g-gider, --g-net),
+// Ana sayfa grafikleri ve sayaç animasyonu. shadcn/ui Charts ve Tremor kurallarıyla: seri renkleri belirteçlerden (--g-gelir, --g-gider, --g-net),
 // dokununca ayrıntı okuması (tooltip karşılığı), lejant, ince ızgara, alan dolgusu. Çizim SVG; animasyonlar CSS geçişi ve hareket azaltmada kapanır.
-import { h } from "./ui.js";
-import { para, sayiYaz, ayAdi } from "./bicim.js";
+import { h, ikon } from "./ui.js";
+import { para, sayiYaz, ayAdi, ayAnahtari, bugun } from "./bicim.js";
 import { baslik } from "./metin.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -71,6 +71,11 @@ export function trendGrafigi(seri, secildi = null) {
   const kimlik = `g-alan-${++sayi}`;
   let secili = seri.reduce((son, x, i) => (x.gelir || x.gider ? i : son), n - 1);
 
+  // Aylık ortalama çizgileri (gelir, gider): verisi olan aylardan; süren ay eksik olduğu için ortalamayı düşürmesin diye (başka ay varsa) dışarıda tutulur.
+  const dolu = seri.filter((x) => x.gelir || x.gider), buAy = ayAnahtari(bugun());
+  const olcu = dolu.length > 1 ? dolu.filter((x) => x.ay !== buAy) : dolu;
+  const ort = (k) => olcu.reduce((t, x) => t + x[k], 0) / (olcu.length || 1);
+  const ortGelir = ort("gelir"), ortGider = ort("gider"), ortVar = olcu.length >= 2;
   const izgara = [];
   for (let v = alt; v <= ust + adim / 2; v += adim) {
     izgara.push(s("line", { class: v === 0 ? "g-sifir" : "g-izgara", x1: SOL, x2: G - SAG, y1: y(v), y2: y(v) }));
@@ -97,6 +102,7 @@ export function trendGrafigi(seri, secildi = null) {
   const svg = s("svg", { viewBox: `0 0 ${G} ${Y}`, class: "grafik-svg", role: "group", "aria-label": baslik("dash_trend_title"), style: `min-width:${G}px` },
     s("defs", {}, s("linearGradient", { id: kimlik, x1: 0, y1: 0, x2: 0, y2: 1 }, s("stop", { offset: "0%", class: "g-alan-baslangic" }), s("stop", { offset: "100%", class: "g-alan-bitis" }))),
     izgara, alan && s("path", { class: "g-net-alan", d: alan, fill: `url(#${kimlik})` }), kolonlar,
+    ortVar && ["gelir", "gider"].map((k) => s("line", { class: `g-ort ${k}`, x1: SOL, x2: G - SAG, y1: y(k === "gelir" ? ortGelir : ortGider), y2: y(k === "gelir" ? ortGelir : ortGider) })),
     n > 1 && s("path", { class: "g-net", d: `M${noktalar.join(" L")}`, pathLength: 1 }),
     seri.map((x, i) => s("circle", { class: "g-nokta", cx: cx(i), cy: y(x.net), r: 3.6 })));
 
@@ -137,24 +143,30 @@ export function trendGrafigi(seri, secildi = null) {
     return d;
   };
   const lejant = h("div", { class: "grafik-lejant" }, lejantDugme("gelir", baslik("dash_income_label")), lejantDugme("gider", baslik("dash_expense_label")), lejantDugme("net", baslik("dash_net_label")));
-  const kap = h("div", { class: "grafik" }, okuma, kaydir, lejant);
+  const ortNotu = ortVar && h("p", { class: "soluk g-ort-not" }, `Kesikli çizgiler aylık ortalama (${olcu.length} ay${olcu.length < dolu.length ? ", süren ay hariç" : ""}): ${baslik("dash_income_label")} ${tl0(ortGelir)} · ${baslik("dash_expense_label")} ${tl0(ortGider)}`);
+  const kap = h("div", { class: "grafik" }, okuma, kaydir, lejant, ortNotu);
   gorununce(kap, () => { kap.classList.add("calis"); kaydir.scrollLeft = kaydir.scrollWidth; });
   requestAnimationFrame(() => { kaydir.scrollLeft = kaydir.scrollWidth; });
   return kap;
 }
 
-// Dönem dağılımı: gelirin ve giderin payı tek yığılmış çubukta; altında tutar ve yüzde (aynı bilgiyi ikinci bir büyük grafikle tekrarlamaz).
 // Giderin kaynağına göre bölünmüş tek çubuk ve her kaynak için tutar/yüzde satırı. parcalar: [{anahtar, ad, tutar}] (tutarlar > 0).
-export function giderDagilimi(parcalar) {
+// git(anahtar) bir işlev döndürürse satır dokunulabilir olur (ilgili ekrana götürür); null ise düz satır kalır.
+export function giderDagilimi(parcalar, git = () => null) {
   const top = parcalar.reduce((t, p) => t + p.tutar, 0);
   const yuzde = (v) => `%${((v / top) * 100).toFixed(1).replace(".", ",")}`;
   const kap = h("div", { class: "dagilim grafik" },
     h("div", { class: "dagilim-cubuk", role: "img", "aria-label": parcalar.map((p) => `${p.ad} ${yuzde(p.tutar)}`).join(", ") },
       parcalar.map((p) => h("i", { class: `k-${p.anahtar}`, style: `--w:${(p.tutar / top) * 100}` }))),
-    parcalar.map((p) => h("div", { class: `dagilim-satir k-${p.anahtar}` }, h("i"), h("span", {}, p.ad), h("strong", {}, tl0(p.tutar)), h("small", {}, yuzde(p.tutar)))));
+    parcalar.map((p) => {
+      const ac = git(p.anahtar), icerik = [h("i"), h("span", {}, p.ad), h("strong", {}, tl0(p.tutar)), h("small", {}, yuzde(p.tutar)), ac && ikon("sag", 16)];
+      return ac ? h("button", { class: `dagilim-satir kaynak-satir tikla k-${p.anahtar}`, type: "button", onclick: ac, "aria-label": `${p.ad}: ${tl0(p.tutar)}` }, icerik) : h("div", { class: `dagilim-satir kaynak-satir k-${p.anahtar}` }, icerik);
+    }));
   canlandir(kap);
   return kap;
 }
+
+// Dönem dağılımı: gelirin ve giderin payı tek yığılmış çubukta; altında tutar ve yüzde (aynı bilgiyi ikinci bir büyük grafikle tekrarlamaz).
 export function dagilimCubugu(gelir, gider) {
   const top = gelir + gider;
   const g = (gelir / top) * 100;

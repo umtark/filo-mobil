@@ -1,4 +1,4 @@
-﻿/* Filo Muhasebe mobil v2: tek sütun, büyük dokunma alanları, koyu/açık tema sistemden gelir. */
+/* Filo Muhasebe mobil v2: tek sütun, büyük dokunma alanları, koyu/açık tema sistemden gelir. */
 /* Manrope (değişken ağırlık): Türkçe karakterler için latin-ext dahil; yerelde durur, dışarıdan yüklenmez. */
 @font-face { font-family: "Manrope"; font-style: normal; font-weight: 200 800; font-display: swap; src: url("yazi/manrope-latin-ext.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
@@ -572,6 +572,17 @@ button, a, [role="button"], input, select { touch-action: manipulation; }
 .ozet-ek.rozet.iyi { color: var(--yesil); }
 .ozet-ek.rozet.kotu { color: var(--kirmizi); }
 .kaynak-baslik { margin-top: 14px; }
+.dagilim-satir.kaynak-satir { grid-template-columns: auto 1fr auto auto 16px; }
+.dagilim-satir.tikla { width: 100%; min-height: 44px; align-items: center; border-inline: 0; border-bottom: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.dagilim-satir.tikla:active { background: var(--yuzey2); }
+.dagilim-satir.tikla > svg { align-self: center; color: var(--soluk); }
+.g-ort { stroke-width: 1.2; stroke-dasharray: 5 4; stroke-opacity: .8; pointer-events: none; }
+.g-ort.gelir { stroke: var(--g-gelir); }
+.g-ort.gider { stroke: var(--g-gider); }
+.g-ort-not { margin: 6px 0 0; font-size: 12px; text-align: center; }
+.gun-baslik { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 2px 6px; font-size: 12px; font-weight: 600; color: var(--soluk); font-variant-numeric: tabular-nums; }
+.gun-baslik:first-child { padding-top: 4px; }
+.gun-baslik > span:last-child { text-align: end; }
 .ozet-kiyas { margin: 0; font-size: 12px; }
 .ozet-kiyas:empty { display: none; }
 @media (prefers-reduced-motion: no-preference) {

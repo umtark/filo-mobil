@@ -1,6 +1,6 @@
-﻿// Ana sayfa (masaüstündeki "Sistem Genel Özeti"): dönem özeti kartları, filo özeti, gelir/gider grafikleri, okul tahsilatı, yaklaşan belgeler ve son hareketler.
+// Ana sayfa (masaüstündeki "Sistem Genel Özeti"): dönem özeti kartları, filo özeti, gelir/gider grafikleri, okul tahsilatı, yaklaşan belgeler ve son hareketler.
 // Her blok kendi verisini yükler; biri hata verirse diğerleri görünmeye devam eder.
-import { h, kart, kartBasligi, satir, cipler, bosDurum, yukleniyor, hataGoster, sayfalamali } from "../ui.js";
+import { h, kart, kartBasligi, satir, cipler, bosDurum, yukleniyor, hataGoster, sayfalamali, gunGruplu } from "../ui.js";
 import * as veri from "../veri.js";
 import { aylikHesap, okulToplam } from "../hesap.js";
 import { servisGiderleri } from "../puantaj.js";
@@ -40,7 +40,7 @@ export async function ciz(sekmeyeGit) {
     });
   }
   if (finansIzni() || veri.izinVar("arac")) sayfa.append(blok(() => donemOzeti(rapor)));
-  if (finansIzni()) sayfa.append(blok(trendKarti));
+  if (finansIzni()) sayfa.append(blok(() => trendKarti(sekmeyeGit)));
   if (veri.izinVar("arac")) sayfa.append(blok(() => filoKarti(sekmeyeGit)));
   if (veri.izinVar("okul")) sayfa.append(blok(() => tahsilat(sekmeyeGit)));
   if (veri.izinVar("arac")) sayfa.append(blok(uyarilar));
@@ -157,7 +157,10 @@ async function filoKarti(sekmeyeGit) {
 }
 
 // ── Gelir / gider grafikleri ────────────────────────────────────────────────
-async function trendKarti() {
+// Giderin kaynağı satırına dokununca ilgili ekran açılır (yetkisi olmayan kaynak düz satır kalır).
+const KAYNAK_EKRANI = { fatura: ["fatura", "gelen"], akaryakit: ["petrol"], esnaf: ["esnaf"], servis: ["okul", "puantaj"] };
+
+async function trendKarti(sekmeyeGit) {
   const { aylik, kirilim } = await aylikVeri();
   const grafikAlani = h("div"), dagilimAlani = h("div", { class: "dagilim-alan" }), donemAdi = h("span", { class: "kart-meta" });
   let seri = [], secilenAy = null;   // secilenAy: grafikte dokunulan ay; yoksa tüm dönemin toplamı gösterilir
@@ -170,7 +173,10 @@ async function trendKarti() {
     const kaynaklar = giderKirilimi(kirilim, x ? [x.ay] : seri.map((s) => s.ay));
     dagilimAlani.replaceChildren(baslikSatiri, gelir + gider > 0 ? dagilimCubugu(gelir, gider) : bosDurum(baslik("dash_chart_no_data")),
       kaynaklar.length > 0 && h("div", { class: "dagilim-baslik kaynak-baslik" }, h("h4", {}, `Giderin Kaynağı · ${x ? ayAdi(x.ay) : donem}`)),
-      kaynaklar.length > 0 && giderDagilimi(kaynaklar));
+      kaynaklar.length > 0 && giderDagilimi(kaynaklar, (anahtar) => {
+        const [sekme, alt] = KAYNAK_EKRANI[anahtar] || [];
+        return sekme && veri.izinVar(sekme) && sekmeyeGit ? () => sekmeyeGit(sekme, alt) : null;
+      }));
   };
   function guncelle() {
     seri = aylikSeri(aylik, donemAraligi(durum.donem, aylik));
@@ -219,6 +225,7 @@ async function sonHareketler() {
   return kart(
     kartBasligi(baslik("dash_events"), liste.length ? `${liste.length} kayıt` : null),
     liste.length
-      ? sakin(sayfalamali(liste, (e) => satir({ baslik: e.ilgili || "-", alt: `${tarihYaz(e.tarih)} · ${e.aciklama}`, sag: tutarYaz(e) === "-" ? "" : tutarYaz(e), ton: e.tutar > 0 ? (e.yon > 0 ? "yesil" : "kirmizi") : "" }), 5))
+      ? sakin(sayfalamali(liste, gunGruplu(liste, (e) => satir({ baslik: e.ilgili || "-", alt: `${tarihYaz(e.tarih)} · ${e.aciklama}`, sag: tutarYaz(e) === "-" ? "" : tutarYaz(e), ton: e.tutar > 0 ? (e.yon > 0 ? "yesil" : "kirmizi") : "" }),
+        (e) => e.tarih, (gun) => { const net = gun.reduce((t, e) => t + e.yon * e.tutar, 0); return Math.abs(net) < 0.005 ? `${gun.length} kayıt` : `${net > 0 ? "+" : "-"} ${para(Math.abs(net))}`; }), 5))
       : bosDurum("Hareket kaydı yok."));
 }

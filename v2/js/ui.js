@@ -1,4 +1,4 @@
-// Arayüz yapı taşları: DOM yardımcısı, simgeler, bildirim, alt panel, detay ekranı yığını ve ortak bileşenler.
+﻿// Arayüz yapı taşları: DOM yardımcısı, simgeler, bildirim, alt panel, detay ekranı yığını ve ortak bileşenler.
 // Veri hiçbir yerde innerHTML ile yazılmaz; her metin textContent olarak eklenir.
 
 export function h(etiket, ozellikler, ...cocuklar) {
@@ -325,6 +325,25 @@ let hatirlananSayilar = null;
 export function sayfalamaHatirla(kok) { hatirlananSayilar = [...kok.querySelectorAll("[data-gosterilen]")].map((e) => Number(e.dataset.gosterilen) || 0); }
 export function sayfalamaBirak() { hatirlananSayilar = null; }
 
+// Satırları günlere böler: gün değişince başlık (ör. "30 Kasım Pazartesi") ve o günün özeti eklenir. sayfalamali'ye verilen oluşturucuyu sarar;
+// liste tarihe göre sıralı olmalıdır. ozet(günün kayıtları) başlığın sağına yazılacak metni döndürür (günlük toplam ya da adet).
+export function gunGruplu(liste, olustur, tarihAl, ozet) {
+  const anahtar = (r) => { const t = tarihAl(r); return t ? `${t.getFullYear()}-${t.getMonth()}-${t.getDate()}` : ""; };
+  const gunler = new Map();
+  for (const r of liste) { const k = anahtar(r); (gunler.get(k) || gunler.set(k, []).get(k)).push(r); }
+  const buYil = new Date().getFullYear();
+  let son;
+  return (r) => {
+    const k = anahtar(r), el = olustur(r);
+    if (k === son) return el;
+    son = k;
+    const t = tarihAl(r);
+    const ad = t ? new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", weekday: "long", ...(t.getFullYear() !== buYil ? { year: "numeric" } : {}) }).format(t) : "Tarihsiz";
+    const parca = document.createDocumentFragment();
+    parca.append(h("div", { class: "gun-baslik" }, h("span", {}, ad), h("span", {}, ozet(gunler.get(k)))), el);
+    return parca;
+  };
+}
 export function sayfalamali(liste, olustur, adim = 60) {
   const kap = h("div", { class: "liste" });
   let gosterilen = 0;

@@ -1,5 +1,5 @@
 // Fatura Yönetimi, Esnaf Defteri ve Akaryakıt ekranları.
-import { h, kart, satir, bilgiSatiri, cipler, segment, aramaKutusu, ayCubugu, sayfalamali, bosDurum, detayAc, detayYenile, ikon, toast } from "../ui.js";
+import { h, kart, satir, bilgiSatiri, cipler, segment, aramaKutusu, ayCubugu, sayfalamali, gunGruplu, bosDurum, detayAc, detayYenile, ikon, toast } from "../ui.js";
 import * as veri from "../veri.js";
 import { aylaraGore, yurumeBakiyeleri, faturaGelirMi, faturaIsaret } from "../hesap.js";
 import { ekleDugmesi, islemDugmeleri } from "../form.js";
@@ -36,7 +36,8 @@ async function faturaEkrani(alt = "tum") {
     const g = liste.filter((f) => (d.tip === "hepsi" || (d.tip === "giden") === f.giden) && (!d.arama || eslesir(`${f.firma} ${f.no} ${f.aciklama}`, d.arama)));
     const toplam = g.reduce((t, f) => t + f.toplam, 0);
     ozet.textContent = d.tip === "hepsi" ? `${g.length} fatura` : `${g.length} fatura · toplam ${para(toplam)}`;
-    sonuc.replaceChildren(g.length ? sayfalamali(g, faturaSatiri) : bosDurum("Fatura bulunamadı."));
+    const gunOzeti = (gun) => (d.tip === "hepsi" ? `${gun.length} fatura` : `${gun.length} fatura · ${para(gun.reduce((t, f) => t + faturaIsaret(f) * f.toplam, 0))}`);
+    sonuc.replaceChildren(g.length ? sayfalamali(g, gunGruplu(g, faturaSatiri, (f) => f.tarih, gunOzeti)) : bosDurum("Fatura bulunamadı."));
   }
   guncelle();
   return h("div", {}, veri.yazabilir("fatura") && ekleDugmesi(md("yeni_fatura_ekle"), () => duz.faturaFormu(null)), iceAktarDugmesi("fatura"), edmDugmeleri(),
@@ -199,7 +200,10 @@ async function esnafEkrani() {
           pdf: { yatay: true, ad: mb("qpushbutton_pdf_raporu_indir"), altSol: "Esnaf Hesap Raporu", uret: rapor(esnafPdf, esnaflarPdf) } }),
         ciktiDugmeleri({ dosya: "esnaf_defteri_tum", donem: true,
           pdf: { yatay: true, ad: mb("qpushbutton_tum_esnaf_pdf"), altSol: "Esnaf Hesap Raporu", uret: (c) => esnaflarPdf({ ...c, esnafSuzgec: suzgec() }, liste) } })),
-      g.length ? sayfalamali(g, (x) => islemSatiri(x, !e, yaz)) : bosDurum(aramayaUyan().length || e ? "Seçilen aralıkta işlem yok." : "Esnaf bulunamadı."));
+      g.length ? sayfalamali(g, gunGruplu(g, (x) => islemSatiri(x, !e, yaz), (x) => x.i.tarih, (gun) => {
+        const b = gun.reduce((t, x) => t + (x.i.odeme ? 0 : x.i.toplam), 0), o = gun.reduce((t, x) => t + (x.i.odeme ? x.i.toplam : 0), 0);
+        return [b ? `Borç ${para(b)}` : "", o ? `${mb("hr_odeme")} ${para(o)}` : ""].filter(Boolean).join(" · ");
+      })) : bosDurum(aramayaUyan().length || e ? "Seçilen aralıkta işlem yok." : "Esnaf bulunamadı."));
   }
   guncelle();
 
