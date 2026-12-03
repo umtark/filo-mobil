@@ -181,6 +181,12 @@ function profilPaneli(ad) {
   cekmeceKapat(false);
   panelAc("Profil fotoğrafı", h("div", { class: "form" }, profil.fotoBolumu(ad)));
 }
+// Menüde kullanıcıya dokununca: Ayarlar > Hesap (profil, rol, yetki, lisans) açılır; Ayarlar bu kullanıcıya kapalıysa (ör. şoför) yalnızca fotoğraf paneli açılır.
+function profileGit(ad) {
+  if (!gorunenSekmeler.some((s) => s.id === "ayarlar")) return profilPaneli(ad);
+  cekmeceKapat(false);
+  sekmeyeGit("ayarlar", "hesap");
+}
 async function cikis() {
   cekmeceKapat(false);
   if (konum.durumOku().acik) await konum.bitir();   // şoför çıkış yaparken mesai kapanır (oturum kapanmadan sunucuya bildirilir)
@@ -265,7 +271,7 @@ function cekmeceAc() {
       h("button", { class: "ikon-dugme", "aria-label": "Kapat", onclick: () => cekmeceKapat() }, ikon("kapat"))),
     liste,
     h("div", { class: "cekmece-alt-kisim" },
-      h("button", { class: "cekmece-kullanici", type: "button", "aria-label": "Profil fotoğrafını değiştir", onclick: () => profilPaneli(ad) }, avatarOlustur(ad),
+      h("button", { class: "cekmece-kullanici", type: "button", "aria-label": "Profilim", onclick: () => profileGit(ad) }, avatarOlustur(ad),
         h("span", { class: "satir-metin" }, h("span", { class: "satir-baslik" }, ad), h("span", { class: "satir-alt" }, rol))),
       yoneticiMi() && kullanicilar.cevrimiciBolumu(),
       h("button", { class: "dugme tehlike genis", onclick: cikis }, metin("settings_session_logout"))));
