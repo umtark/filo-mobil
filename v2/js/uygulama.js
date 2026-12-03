@@ -273,7 +273,7 @@ function cekmeceAc() {
     h("div", { class: "cekmece-alt-kisim" },
       h("button", { class: "cekmece-kullanici", type: "button", "aria-label": "Profilim", onclick: () => profileGit(ad) }, avatarOlustur(ad),
         h("span", { class: "satir-metin" }, h("span", { class: "satir-baslik" }, ad), h("span", { class: "satir-alt" }, rol))),
-      yoneticiMi() && kullanicilar.cevrimiciBolumu(),
+      yoneticiMi() && kullanicilar.cevrimiciBolumu((kisi) => { cekmeceKapat(false); kullanicilar.profilAc(kisi).catch((e) => toast(e.message)); }),
       h("button", { class: "dugme tehlike genis", onclick: cikis }, metin("settings_session_logout"))));
   const arka = h("div", { class: "cekmece-arka", onclick: (e) => { if (e.target === arka) cekmeceKapat(); } }, panel);
   const tus = (e) => { if (e.key === "Escape") cekmeceKapat(); };

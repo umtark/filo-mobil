@@ -628,7 +628,8 @@ button, a, [role="button"], input, select { touch-action: manipulation; }
 .cevrimici[hidden] { display: none; }
 .cevrimici-baslik { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 600; color: var(--soluk); }
 .cevrimici-liste { display: flex; flex-direction: column; gap: 8px; max-height: 148px; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
-.cevrimici-satir { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 8px; row-gap: 3px; color: var(--soluk); }
+.cevrimici-satir { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 8px; row-gap: 3px; color: var(--soluk); width: 100%; padding: 6px 4px; margin: 0; border: 0; border-radius: 8px; background: none; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cevrimici-satir:active { background: var(--yuzey2); }
 .cevrimici-satir.acik { color: var(--yazi); }
 .cevrimici-satir .plat-satir { grid-column: 2 / 4; }
 .cevrimici-ad { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }

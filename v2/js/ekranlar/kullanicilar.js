@@ -141,7 +141,17 @@ export async function cevrimiciYukle() {
 }
 export const cevrimiciSifirla = () => { sonCevrimici = null; };
 
-export function cevrimiciBolumu() {
+// Menüdeki kişiye dokununca: yönetebildiğim kullanıcının düzenleme paneli, yönetemediğim (üst yönetici, yönetici) kişinin Maaş ve İzin kartı açılır.
+export async function profilAc(ad) {
+  const alanlar = "ad,rol,izinler,salt_okunur,bildirim_al,sofor,unvan";
+  let u = null;
+  try { u = (await api.sorgu(`uyelikler?select=${alanlar}&isletme_id=eq.${veri.baglam.isletme}&aktif=eq.true&ad=eq.${encodeURIComponent(ad)}&limit=1`))[0]; }
+  catch { u = (await api.sorgu(`uyelikler?select=ad,rol,izinler,salt_okunur&isletme_id=eq.${veri.baglam.isletme}&aktif=eq.true&ad=eq.${encodeURIComponent(ad)}&limit=1`).catch(() => []))[0]; }
+  if (u && yonetilebilir(u)) formPaneli(u, () => {});
+  else detayAc(`${ad} · Maaş ve İzin`, () => personel.yoneticiPaneli(ad));
+}
+
+export function cevrimiciBolumu(satirTik) {
   const kap = h("div", { class: "cevrimici" + (sonCevrimici ? "" : " bekliyor") });
   const satirCiz = (u, simdi) => {
     const sn = (simdi - Date.parse(u.son_gorulme)) / 1000;
@@ -150,7 +160,7 @@ export function cevrimiciBolumu() {
       if (!z || (simdi - Date.parse(z)) / 1000 > CEVRIMDISI_GOSTER_SN) return null;
       return h("span", { class: "plat-cip" + ((simdi - Date.parse(z)) / 1000 < CEVRIMICI_SN ? " acik" : "") }, ad);
     };
-    return h("div", { class: "cevrimici-satir" + (acik ? " acik" : "") },
+    return h("button", { class: "cevrimici-satir" + (acik ? " acik" : ""), type: "button", "aria-label": `${u.ad} profili`, onclick: () => satirTik && satirTik(u.ad) },
       h("span", { class: "cevrimici-nokta", "aria-hidden": "true" }),
       h("span", { class: "cevrimici-ad" }, u.ad),
       h("span", { class: "cevrimici-sure" }, acik ? `${gecenYaz(sn)} ${baslik("once")}` : `${baslik("cevrimdisi")} · ${gecenYaz(sn)}`),
