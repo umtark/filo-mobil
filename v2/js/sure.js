@@ -26,6 +26,13 @@ export function anMetni(iso) {
 
 export const uyeSuresiDoldu = (bitis, simdi = Date.now()) => Boolean(bitis) && Date.parse(bitis) <= simdi;
 
+// Masaüstü PC lisansı (PC'nin kendi anahtarı): 50 yıldan uzunsa "Sınırsız (99 yıl)" anahtarıdır; bilgi yoksa boş döner.
+export function pcLisansi(bitis, simdi = Date.now()) {
+  if (!bitis) return "";
+  if (Date.parse(bitis) - simdi > 50 * 365 * 86400000) return "süresiz";
+  return uyeSuresi(bitis, simdi);
+}
+
 export function uyeSuresi(bitis, simdi = Date.now()) {
   if (!bitis) return "süresiz";
   const kalan = Date.parse(bitis) - simdi;

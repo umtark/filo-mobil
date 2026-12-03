@@ -35,7 +35,7 @@ async function yap(dugme, mesaj, is) {
   const eski = dugme.textContent;
   dugme.disabled = true; mesaj.hidden = true;
   try { await is(); }
-  catch (e) { mesaj.textContent = e.message; mesaj.hidden = false; }
+  catch (e) { mesaj.textContent = e.message; mesaj.hidden = false; toast(e.message, "hata"); }   // panel uzunsa mesaj alanı ekran dışında kalabilir
   finally { dugme.disabled = false; dugme.textContent = eski; }
 }
 
@@ -161,7 +161,7 @@ function uyePaneli(s, u, listeyiYenile, yenile) {
   const bilgi = (e, d) => h("div", { class: "bilgi" }, h("span", { class: "bilgi-etiket" }, e), h("span", { class: "bilgi-deger" }, d));
   const panel = panelAc(u.ad, h("div", { class: "form" },
     h("div", { class: "kart" }, bilgi("Kullanıcı adı", u.giris), bilgi("Rol", ROL[u.rol] || u.rol), bilgi("Durum", u.aktif ? "Açık" : "Kapalı"), bilgi("Erişim süresi", uyeSuresi(u)),
-      u.masaustu_id && bilgi("Masaüstü PC ID", u.masaustu_id), u.son_masaustu && bilgi("Son masaüstü", baglantiMetni(u.son_masaustu)),
+      u.masaustu_id && bilgi("Masaüstü PC ID", u.masaustu_id), u.masaustu_lisans_bitis && bilgi("Masaüstü PC lisansı", sure.pcLisansi(u.masaustu_lisans_bitis)), u.son_masaustu && bilgi("Son masaüstü", baglantiMetni(u.son_masaustu)),
       u.son_mobil && bilgi("Son mobil", baglantiMetni(u.son_mobil) + (u.mobil_cihaz ? ` · ${u.mobil_cihaz}` : ""))),
     h("div", { class: "alan" }, h("span", {}, "Erişim süresi ver"), h("div", { class: "dugme-sirasi" }, adet, birim)),
     bastan, ekleDugme,

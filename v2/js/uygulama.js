@@ -1,4 +1,4 @@
-﻿// Uygulama kabuğu: açılış, giriş, soldan açılan menü (masaüstündeki yan menü), sekme değişimi.
+// Uygulama kabuğu: açılış, giriş, soldan açılan menü (masaüstündeki yan menü), sekme değişimi.
 import * as api from "./api.js";
 import * as veri from "./veri.js";
 import { marka, markaDinle, markaOnbellektenYukle, sirketBaslangici, sirketBilgisiYukle, sirketKaydet } from "./marka.js";
@@ -13,7 +13,7 @@ import * as filo from "./ekranlar/filo.js";
 import * as hesap from "./ekranlar/hesap.js";
 import * as evrak from "./ekranlar/evrak.js";
 import * as kullanicilar from "./ekranlar/kullanicilar.js";
-import { zilDugmesi, okunmamisTazele, bildirimGitAyarla } from "./bildirim.js";
+import { zilDugmesi, okunmamisTazele, bildirimGitAyarla, bildirimIzniIste } from "./bildirim.js";
 import * as yonetim from "./ekranlar/yonetim.js";
 import * as sofor from "./ekranlar/sofor.js";
 import * as konum from "./konum.js";
@@ -224,6 +224,7 @@ function kabuk() {
   if (!veri.lisansAcik()) bildirim.append(uyariKutusu("İşletmenin lisans süresi dolmuş. Veriler gösterilmiyor; lisansı yenileyin."));
   const ipucu = kurulumIpucu();
   if (ipucu) bildirim.append(ipucu);
+  if (!veri.durumTuru()) bildirimIzniIste();
   const [hamIstenen, hamAlt] = location.hash.slice(1).split("/");
   const [istenen, istenenAlt] = hamIstenen === "yonetim" ? ["ayarlar", "yonetim"] : [hamIstenen, hamAlt];   // eski bağlantılar: #yonetim artık Ayarlar > Yönetim
   const ilk = ALT_CUBUK_SIRASI.map((id) => sekmeler.find((s) => s.id === id)).find(Boolean) || sekmeler[0];

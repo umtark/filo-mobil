@@ -143,9 +143,40 @@ async function pushKapat() {
 }
 
 // Önceden izin verilmişse abonelik oturum başında sunucuyla eşitlenir (cihaz başka kullanıcıyla kullanıldıysa bildirim doğru kişiye gider).
+// İzin var ama abonelik yoksa (tarayıcı aboneliği düşürmüş olabilir) yeniden abone olunur; izin zaten verildiği için soru sorulmaz.
 async function pushEsitle() {
   if (!pushDestekli() || Notification.permission !== "granted") return;
-  try { const ab = await mevcutAbonelik(); if (ab) await aboneyiKaydet(ab); } catch { /* sessiz */ }
+  try {
+    const kayit = await navigator.serviceWorker.ready;
+    const ab = (await kayit.pushManager.getSubscription()) || (await kayit.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: anahtarCevir(VAPID_ANAHTARI) }));
+    await aboneyiKaydet(ab);
+  } catch { /* sessiz */ }
+}
+
+// İlk açılışta bir kez (kullanıcı başına, bu cihazda) anlık bildirim izni sorulur. Cevap ne olursa olsun tekrar gösterilmez; sonradan zil menüsünden açılabilir.
+// İzin penceresi tarayıcı kuralı gereği yalnızca düğmeye dokununca açılır. Desteklenmeyen (ör. ana ekrana eklenmemiş iPhone) ya da daha önce karar verilmiş cihazlarda hiçbir şey çıkmaz.
+export function bildirimIzniIste() {
+  const k = api.kullanici();
+  if (!k || !uyeMi() || !pushDestekli() || Notification.permission !== "default") return;
+  const anahtar = `filo2.bildirimSoruldu.${k.id}`;
+  try { if (localStorage.getItem(anahtar)) return; } catch { return; }
+  setTimeout(() => {
+    if (document.hidden || document.querySelector(".arka") || Notification.permission !== "default") return;
+    try { localStorage.setItem(anahtar, "1"); } catch { return; }
+    const mesaj = h("p", { class: "hata-metin", role: "alert", hidden: true });
+    const ac = h("button", { class: "dugme birincil genis", type: "button" }, "Bildirimleri aç");
+    const sonra = h("button", { class: "dugme ikincil genis", type: "button" }, "Şimdi değil");
+    const panel = panelAc("Bildirimlere izin verin", h("div", { class: "form" },
+      h("p", {}, "Duyurular ve önemli gelişmeler uygulama kapalıyken de telefonunuza bildirim olarak gelsin."),
+      h("p", { class: "ipucu" }, "Bu pencere yalnızca bir kez gösterilir. İsterseniz sonra sağ üstteki zil menüsünden de açabilirsiniz."),
+      ac, sonra, mesaj));
+    sonra.addEventListener("click", panel.kapat);
+    ac.addEventListener("click", async () => {
+      ac.disabled = true; mesaj.hidden = true;
+      try { await pushAc(); panel.kapat(); toast("Bildirimler açıldı"); }
+      catch (e) { mesaj.textContent = e.message; mesaj.hidden = false; ac.disabled = false; }
+    });
+  }, 3000);
 }
 
 // ── Arayüz ──────────────────────────────────────────────────────────────────
