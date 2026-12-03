@@ -5,6 +5,7 @@ import * as veri from "../veri.js";
 import { h, ikon, kart, satir, bosDurum, panelAc, toast, animOnay, parolaAlani, segment, detayAc } from "../ui.js";
 import { soforHaritasi, tumSoforHaritasi } from "../harita.js";
 import * as personel from "../personel.js";
+import { uyeLisansAc } from "./yonetim.js";
 import { baslik, duz } from "../metin.js";
 
 const IZINLER = [
@@ -50,6 +51,8 @@ function formPaneli(uye, yenile) {
   const soforAlani = h("div", {}, h("p", { class: "ipucu" }, "Şoför hesabı yalnızca Şoför ekranını görür. Konum, uygulama açıkken yaklaşık 3 dakikada bir otomatik gönderilir; yalnızca yöneticiler görür. Şoförü işe alırken konum paylaşımı için yazılı onayını almayı unutmayın."), harita);
   // Maaş ve izin: gerçek verilerle yönetici doldurur; çalışan kendi kaydını (Ayarlar > Hesap üzerinden) salt okunur görür.
   const personelDugmesi = !yeni && h("button", { class: "dugme ikincil genis", type: "button", onclick: () => { panel.kapat(); detayAc(`${uye.ad} · Maaş ve İzin`, () => personel.yoneticiPaneli(uye.ad)); } }, "Maaş ve İzin");
+  // Platform yöneticisi: Yönetim > Şirketler > Kullanıcılar yolundaki lisans ekranına (süre ver / kapat) doğrudan geçer.
+  const lisansDugmesi = !yeni && veri.baglam.platform && h("button", { class: "dugme ikincil genis", type: "button", onclick: () => { panel.kapat(); uyeLisansAc(uye.ad).catch((e) => toast(e.message)); } }, "Lisans");
   const tipAlani = h("div", { class: "alan" });
   const izinAlani = h("div", {}, izinKap, salt);
   const tipCiz = () => {
@@ -94,7 +97,7 @@ function formPaneli(uye, yenile) {
   } },
     h("label", { class: "alan" }, h("span", {}, "Kullanıcı adı"), ad),
     h("label", { class: "alan" }, h("span", {}, "Şifre"), parolaAlani(parola)),
-    tipAlani, soforAlani, izinAlani, bildirimAlani, personelDugmesi, mesaj, kaydet, sil);
+    tipAlani, soforAlani, izinAlani, bildirimAlani, personelDugmesi, lisansDugmesi, mesaj, kaydet, sil);
   const panel = panelAc(yeni ? duz("kullanici_yeni_ekle") : uye.ad, form);
 }
 
@@ -141,13 +144,14 @@ export async function cevrimiciYukle() {
 }
 export const cevrimiciSifirla = () => { sonCevrimici = null; };
 
-// Menüdeki kişiye dokununca: yönetebildiğim kullanıcının düzenleme paneli, yönetemediğim (üst yönetici, yönetici) kişinin Maaş ve İzin kartı açılır.
+// Menüdeki kişiye dokununca: yönetebildiğim kullanıcının düzenleme paneli, yönetemediğim (üst yönetici, yönetici) kişinin Maaş ve İzin kartı açılır (platform yöneticisinde bu kişinin lisans ekranı).
 export async function profilAc(ad) {
   const alanlar = "ad,rol,izinler,salt_okunur,bildirim_al,sofor,unvan";
   let u = null;
   try { u = (await api.sorgu(`uyelikler?select=${alanlar}&isletme_id=eq.${veri.baglam.isletme}&aktif=eq.true&ad=eq.${encodeURIComponent(ad)}&limit=1`))[0]; }
   catch { u = (await api.sorgu(`uyelikler?select=ad,rol,izinler,salt_okunur&isletme_id=eq.${veri.baglam.isletme}&aktif=eq.true&ad=eq.${encodeURIComponent(ad)}&limit=1`).catch(() => []))[0]; }
   if (u && yonetilebilir(u)) formPaneli(u, () => {});
+  else if (veri.baglam.platform) await uyeLisansAc(ad);
   else detayAc(`${ad} · Maaş ve İzin`, () => personel.yoneticiPaneli(ad));
 }
 

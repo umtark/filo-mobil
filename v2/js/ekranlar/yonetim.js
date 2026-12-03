@@ -1,6 +1,7 @@
 // Yönetim (yalnızca platform yöneticisi): şirket başvurularını onaylar/reddeder, doğrudan şirket açar, lisans uzatır, şirketi blokeler/açar, şirketin kullanıcılarına bitiş tarihi verir/kapatır, tüm şirketleri bakım moduna alır.
 // Yetki sunucuda zorlanır (platform_* fonksiyonları); bu ekran yalnızca yöneticiye gösterilir.
 import * as api from "../api.js";
+import * as veri from "../veri.js";
 import * as sure from "../sure.js";
 import { tarihCoz, tarihYaz } from "../bicim.js";
 import { h, kart, satir, bosDurum, panelAc, toast, animOnay } from "../ui.js";
@@ -168,6 +169,14 @@ function uyePaneli(s, u, listeyiYenile, yenile) {
     h("div", { class: "alan" }, h("span", {}, "Ya da kesin bitiş zamanı"), h("div", { class: "dugme-sirasi" }, ozel, ozelDugme)),
     suredugme("Süresiz yap", { p_sure_kaldir: true }, "Süre sınırı kaldırıldı"),
     mesaj, durumDugmesi, u.benim && h("p", { class: "soluk" }, "Kendi hesabınızı kapatamaz ya da süreye bağlayamazsınız.")));
+}
+
+// Yan menüden ya da profilden bir kişiye dokununca: Yönetim > Şirketler > Kullanıcılar yolundaki aynı lisans ekranı o kişi için doğrudan açılır (yalnızca platform yöneticisi).
+export async function uyeLisansAc(ad) {
+  const liste = await api.rpc("platform_uyeler", { p_isletme: veri.baglam.isletme });
+  const u = (liste || []).find((x) => x.ad === ad);
+  if (!u) throw new Error("Kullanıcı bulunamadı");
+  uyePaneli({ id: veri.baglam.isletme, ad: veri.baglam.isletmeAdi || "" }, u, () => {}, () => {});
 }
 
 async function kullanicilarPaneli(s, yenile) {
