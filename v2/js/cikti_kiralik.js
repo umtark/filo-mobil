@@ -6,7 +6,7 @@ import * as kh from "./kiralik_hesap.js";
 
 const TURUNCU = "#fbbf24";
 const GEREKLI_SUTUN = { gider: "ÖDENECEK TUTAR", gelir: "TUTAR" };
-const AYLIK_TOPLAM = { gider: "TOPLAM ÖDENECEK", gelir: "TOPLAM TAHSİLAT" };
+const AYLIK_TOPLAM = { gider: "TOPLAM ÖDENECEK FİYAT", gelir: "TOPLAM HAKEDİŞ" };
 const YOK = () => mb("kiralik_cikti_bos");
 
 // [{ firma, satirlar }] firma adına göre (satırlar zaten firma/sıra sıralı)
@@ -62,7 +62,13 @@ export function kiralikPdf(ctx, { ay, yon, satirlar }) {
     for (const m of notlar(grup)) b.paragraf(m, { boyut: 9, renk: "#334155", sonrasi: 2 });
     b.bosluk(10);
   }
-  if (gruplar(satirlar).length > 1) b.paragraf(`${AYLIK_TOPLAM[yon]} (${kh.ayAdi(ay)}): ${tl(kh.ozet(satirlar).tutar)}`, { boyut: 12, kalin: true });
+  {
+    const kutuArka = yon === "gider" ? "#dc2626" : "#548235";
+    b.tablo({
+      boyut: 11, baslikYok: true, genislikMm: 70, hizala: "sag", sutunlar: [{ b: "", g: 70, hiza: "orta" }],
+      satirlar: [[{ m: AYLIK_TOPLAM[yon], arka: kutuArka, renk: "#ffffff", kalin: true, boyut: 9 }], [{ m: tl(kh.ozet(satirlar).tutar), arka: kutuArka, renk: "#ffffff", kalin: true, boyut: 14 }]],
+    });
+  }
 }
 
 // Uygulamadaki hesapla() ile aynı adım adım yuvarlama.
@@ -114,10 +120,14 @@ export function kiralikXlsx(ctx, { ay, yon, satirlar }) {
     for (const t of notlar(grup)) { m.koy(r, 1, { v: t, i: true }); r++; }
     r += 2;
   }
-  if (tutarHucreleri.length > 1) {
-    m.koy(r, 1, { v: `${AYLIK_TOPLAM[yon]} (${kh.ayAdi(ay)})`, b: true, boyut: 12 });
-    m.koy(r, cTutar, { v: kh.ozet(satirlar).tutar, f: tutarHucreleri.join("+"), b: true, boyut: 12, fmt: '#,##0.00 "₺"', hiza: "orta" });
-  }
+  // Excel'deki gibi sağ altta renkli genel toplam kutusu: gider kırmızı, gelir (hakediş) yeşil
+  const kutuArka = yon === "gider" ? "#dc2626" : "#548235", kutu = (v, boyut, ek = {}) => ({ v, b: true, renk: "#ffffff", arka: kutuArka, hiza: "orta", boyut, ...ek });
+  m.koy(r, cTutar - 1, kutu(AYLIK_TOPLAM[yon], 11));
+  m.koy(r, cTutar, kutu("", 11));
+  m.koy(r + 1, cTutar - 1, kutu(kh.ozet(satirlar).tutar, 14, { f: tutarHucreleri.join("+"), fmt: '#,##0.00 "₺"' }));
+  m.koy(r + 1, cTutar, kutu("", 14));
+  birlestir.push([r, cTutar - 1, r, cTutar], [r + 1, cTutar - 1, r + 1, cTutar]);
+  yukseklik[r + 1] = 24;
   const s = m.satirlar();
   const genislik = [46, 14, ...Array.from({ length: n }, () => 4.6), 11, 14, 8, 11, 20];
   return [{ ad: `${kh.ayAdi(ay)} Puantaj`.slice(0, 31), satirlar: s, genislik, birlestir, yukseklik, dondur: 0 }];
