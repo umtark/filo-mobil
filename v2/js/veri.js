@@ -260,6 +260,9 @@ export const araclar = async () => {
   const [satirlar, ayar] = await Promise.all([ham("araclar"), ayarlar().catch(() => ({}))]);
   return satirlar.map((a) => aracKaydi(a, ayar.bakim_periyodu_gun));
 };
+// Araçların sisteme eklenme zamanı (id -> ms); "Yeni eklenen" sıralaması için. Tek hafif sorgu, önbelleğe alınmaz (yeni eklenen araç hemen en üstte görünsün).
+export const aracEklenmeZamanlari = () => api.sorgu(`araclar?select=id,olusturma&isletme_id=eq.${baglam.isletme}&silindi=eq.false&limit=1000`)
+  .then((l) => new Map(l.map((x) => [x.id, Date.parse(x.olusturma) || 0])), () => new Map());
 // Personel (maaş/izin): kişi bazlı RLS sayesinde yönetici yönettiği herkesi, çalışan yalnızca kendi kaydını görür; burada isme göre süzülür.
 export const personelMaaslari = (ad) => ham("personel_maas").then((l) => l.filter((x) => x.ad === ad).sort((a, b) => String(b.donem || "").localeCompare(String(a.donem || ""))));
 export const personelIzinleri = (ad) => ham("personel_izin").then((l) => l.filter((x) => x.ad === ad).sort((a, b) => String(b.baslangic || "").localeCompare(String(a.baslangic || ""))));

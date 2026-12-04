@@ -1,5 +1,5 @@
 // Araç Yönetimi (belge bitişleri, bakım) ve İç Hizmetler ekranları. Bu ilk sürümde yalnızca görüntüleme.
-import { h, kart, satir, bilgiSatiri, cipler, segment, aramaKutusu, ayCubugu, sayfalamali, bosDurum, detayAc, detayYenile, ikon, yukleniyor, hataGoster } from "../ui.js";
+import { h, kart, satir, bilgiSatiri, cipler, segment, aramaKutusu, ayCubugu, sayfalamali, bosDurum, detayAc, detayYenile, ikon, yukleniyor, hataGoster, toast } from "../ui.js";
 import * as veri from "../veri.js";
 import * as api from "../api.js";
 import { goruntule } from "../dosya.js";
@@ -13,7 +13,7 @@ import { aracFirmaSecenekleri, aracFirmaSuz } from "../firma_suz.js";
 import { baslik as mb, etiket as me, duz as md } from "../metin.js";
 import { para, sayiYaz, tarihYaz, tarihKisa, ayAdi, ayAnahtari, bugun, eslesir, sirala, telefonTemizle, tarihCoz } from "../bicim.js";
 
-const durum = { arac: { arama: "", filtre: "hepsi", firma: "" }, ic: { arama: "", ay: null }, kayit: { arama: "" } };
+const durum = { arac: { arama: "", filtre: "hepsi", firma: "", sira: "plaka" }, ic: { arama: "", ay: null }, kayit: { arama: "" } };
 export const kalanYaz = (gun) => (gun === 0 ? "Bugün bitiyor" : gun > 0 ? `${gun} gün kaldı` : `${-gun} gün geçti`);
 export const belgeTonu = (seviye) => ({ gecmis: "kirmizi", yakin: "kehribar", iyi: "yesil" })[seviye];
 
@@ -32,18 +32,34 @@ const firmaAnahtari = (a) => String(a.firma || a.kurum || "").split(/\s+/).join(
 
 async function aracEkrani() {
   const d = durum.arac;
-  const secili = d.firma === mb("belirtilmemis") ? "" : d.firma.toLocaleLowerCase("tr");
-  const tumListe = (await veri.araclar()).slice().sort((a, b) => sirala(a.plaka, b.plaka));
-  const liste = d.firma ? tumListe.filter((a) => firmaAnahtari(a) === secili) : tumListe;
+  const [hamListe, eklenme] = await Promise.all([veri.araclar(), veri.aracEklenmeZamanlari()]);
+  const tumListe = hamListe.slice().sort((a, b) => sirala(a.plaka, b.plaka));
+  // Firma seçenekleri: Filo Özeti'ndeki gruplamayla aynı (boşluk ve büyük/küçük harf farkı yok sayılır); firması boş olanlar "Belirtilmemiş".
+  const firmalar = new Map();
+  for (const a of tumListe) {
+    const ad = String(a.firma || a.kurum || "").split(/\s+/).join(" ").trim();
+    const g = firmalar.get(ad.toLocaleLowerCase("tr")) || firmalar.set(ad.toLocaleLowerCase("tr"), { ad: ad || mb("belirtilmemis"), adet: 0 }).get(ad.toLocaleLowerCase("tr"));
+    g.adet++;
+  }
+  const firmaSecimi = h("select", { class: "girdi", "aria-label": "Firma" }, h("option", { value: "" }, `${mb("sevrak_tum_firmalar")} (${tumListe.length})`),
+    [...firmalar.values()].sort((x, y) => sirala(x.ad, y.ad)).map((g) => h("option", { value: g.ad }, `${g.ad} (${g.adet})`)));
+  const bulunan = !d.firma ? null : d.firma === mb("belirtilmemis") ? firmalar.get("") : firmalar.get(d.firma.toLocaleLowerCase("tr"));   // Filo Özeti'nden gelen ad, listedeki yazımla eşlenir
+  d.firma = bulunan ? bulunan.ad : "";
+  firmaSecimi.value = d.firma;
+  firmaSecimi.addEventListener("change", () => { d.firma = firmaSecimi.value; guncelle(); });
+
   const sorunlu = (a) => a.belgeler.some((b) => b.seviye !== "iyi");
   const sonuc = h("div");
   const cipAlani = h("div");
-  const firmaCipi = d.firma && h("button", { class: "firma-filtre", type: "button", "aria-label": `${d.firma} süzgecini kaldır`, onclick: () => { d.firma = ""; detayYenile({ kok: true }); } },
-    h("span", {}, d.firma), ikon("kapat", 16));
+  const siraAlani = h("div");
 
   function guncelle() {
+    const secili = d.firma === mb("belirtilmemis") ? "" : d.firma.toLocaleLowerCase("tr");
+    const liste = d.firma ? tumListe.filter((a) => firmaAnahtari(a) === secili) : tumListe;
     cipAlani.replaceChildren(cipler([["hepsi", mb("flt_tip_tumu"), liste.length], ["sorunlu", "Süresi yaklaşan", liste.filter(sorunlu).length]], d.filtre, (k) => { d.filtre = k; guncelle(); }));
+    siraAlani.replaceChildren(cipler([["plaka", "Plaka"], ["yeni", "Yeni eklenen"]], d.sira, (k) => { d.sira = k; guncelle(); }));
     const g = liste.filter((a) => (d.filtre === "hepsi" || sorunlu(a)) && (!d.arama || eslesir(`${a.plaka} ${a.firma} ${a.sofor} ${a.marka} ${a.model} ${a.kurum || ""}`, d.arama)));
+    if (d.sira === "yeni") g.sort((a, b) => (eklenme.get(b.id) || 0) - (eklenme.get(a.id) || 0) || sirala(a.plaka, b.plaka));
     sonuc.replaceChildren(g.length ? sayfalamali(g, aracSatiri) : bosDurum("Araç bulunamadı."));
   }
   guncelle();
@@ -52,7 +68,7 @@ async function aracEkrani() {
     ciktiDugmeleri({ dosya: "arac_kayitlari",
       pdf: { yatay: true, altSol: "Araç Kayıtları Analiz Raporu", secenekler: ARAC_SECENEK, firmalar: aracFirmalari, uret: async (c) => aracPdf(c, await aracCiktisi(c)) },
       xlsx: { secenekler: ARAC_SECENEK, firmalar: aracFirmalari, uret: async (c) => aracXlsx(c, await aracCiktisi(c)) } }),
-    firmaCipi, cipAlani, sonuc);
+    firmaSecimi, cipAlani, siraAlani, sonuc);
 }
 
 // Masaüstündeki Yağ Bakımı / Genel Tamir-Bakım / Harcamalar sekmeleri: tüm araçların kayıtları tek listede (plaka ile).
@@ -128,18 +144,33 @@ function evrakListesi(aracId, yeniden = false) {
 const boyutYaz = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 function evrakKarti(a, tur) {
   const baslikMetni = tur === "arac" ? mb("evrak_yonetimi_baslik") : mb("sofor_evraklari");
-  const kap = kart(h("h3", {}, baslikMetni), yukleniyor(2));
+  const yaz = veri.yazabilir("arac");
+  const girdi = h("input", { type: "file", hidden: true, accept: ".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx", "aria-label": baslikMetni });
+  const ust = () => [kartBasligi(baslikMetni, yaz && (() => girdi.click())), girdi];
+  const kap = kart(...ust(), yukleniyor(2));
+  girdi.addEventListener("change", async () => {
+    const dosya = girdi.files[0];
+    girdi.value = "";
+    if (!dosya) return;
+    if (dosya.size > 25 * 1024 * 1024) { toast("Dosya 25 MB'den büyük olamaz.", "hata"); return; }
+    toast("Yükleniyor");
+    try {
+      await api.aracEvrakYukle(veri.baglam.isletme, a.id, tur, dosya);
+      toast("Evrak yüklendi");
+      yukle(true);
+    } catch (e) { toast(e.message || "Yüklenemedi", "hata"); }
+  });
   const yukle = (yeniden = false) => {
-    kap.replaceChildren(h("h3", {}, baslikMetni), yukleniyor(2));
+    kap.replaceChildren(...ust(), yukleniyor(2));
     evrakListesi(a.id, yeniden).then((s) => {
       const dosyalar = Array.isArray(s[tur]) ? s[tur] : [];
-      kap.replaceChildren(h("h3", {}, baslikMetni), dosyalar.length
+      kap.replaceChildren(...ust(), dosyalar.length
         ? h("div", { class: "liste" }, dosyalar.map((d) => satir({
           baslik: d.ad, alt: [d.boyut ? boyutYaz(d.boyut) : "", d.tarih ? tarihYaz(tarihCoz(String(d.tarih).slice(0, 10))) : ""].filter(Boolean).join(" · "),
           onclick: (e) => goruntule(e.currentTarget, () => api.aracEvrakIndir(veri.baglam.isletme, a.id, tur, d.ad), d.ad),
         })))
         : bosDurum(mb("hic_evrak_yok_uyari")));
-    }, (e) => kap.replaceChildren(h("h3", {}, baslikMetni), hataGoster(e, () => yukle(true))));
+    }, (e) => kap.replaceChildren(...ust(), hataGoster(e, () => yukle(true))));
   };
   yukle();
   return kap;

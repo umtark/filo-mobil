@@ -23,39 +23,53 @@ function kayit(r) {
 const eklenmeZamani = (r) => Date.parse(r.eklenme) || 0;
 const kalanMetni = (gun) => (gun === 0 ? "Bugün bitiyor" : gun > 0 ? `${gun} gün kaldı` : `${-gun} gün geçti`);
 const ton = (gun) => (gun === null ? "" : gun < 0 ? "kirmizi" : gun <= UYARI_GUN ? "kehribar" : "yesil");
+const firmaAdi = (r) => r.firma || "Belirtilmemiş";
 
 export async function ciz() {
   const tumu = (await veri.sirketEvraklari()).map(kayit);
-  const firmalar = [...new Set(tumu.map((r) => r.firma).filter(Boolean))].sort(sirala);
   const yillar = [...new Set(tumu.map((r) => r.yil).filter(Boolean))].sort((a, b) => b - a);
-  const sonuc = h("div");
-  const ozet = h("p", { class: "soluk ozet-satir" });
+  const alan = h("div");
   const arsiv = animOnay({ etiket: metin("sevrak_arsiv_goster"), isaretli: durum.arsiv, degisti: (acik) => { durum.arsiv = acik; guncelle(); } });
 
-  function guncelle() {
-    const g = tumu.filter((r) => (durum.arsiv || !r.arsiv) && (!durum.firma || r.firma === durum.firma) && (!durum.yil || String(r.yil) === durum.yil)
-      && (!durum.arama || eslesir(`${r.baslik} ${r.firma} ${r.kategori} ${r.etiketler} ${r.not} ${r.dosya_adi} ${r.metin || ""}`, durum.arama)))
-      .sort((a, b) => eklenmeZamani(b) - eklenmeZamani(a) || sirala(a.firma, b.firma) || sirala(a.baslik, b.baslik));   // en son eklenen üstte
-    ozet.textContent = `${g.length} evrak`;
-    sonuc.replaceChildren(g.length ? sayfalamali(g, evrakSatiri) : bosDurum("Evrak bulunamadı."));
+  // Ana görünüm firma listesidir (firmaya dokununca o firmanın evrakları açılır); arama yazılırsa tüm firmalar birlikte aranır.
+  function firmaListesi(liste) {
+    const gruplar = new Map();
+    for (const r of liste) {
+      const g = gruplar.get(firmaAdi(r)) || gruplar.set(firmaAdi(r), { ad: firmaAdi(r), adet: 0, doldu: 0, yakin: 0 }).get(firmaAdi(r));
+      g.adet += 1;
+      if (r.gun !== null && !r.arsiv) { if (r.gun < 0) g.doldu += 1; else if (r.gun <= UYARI_GUN) g.yakin += 1; }
+    }
+    const sirali = [...gruplar.values()].sort((a, b) => sirala(a.ad, b.ad));
+    if (!sirali.length) return bosDurum("Evrak bulunamadı.");
+    return h("div", {}, h("p", { class: "soluk ozet-satir" }, `${sirali.length} firma · ${liste.length} evrak`),
+      sayfalamali(sirali, (g) => satir({ baslik: g.ad, alt: `${g.adet} evrak`, sag: g.doldu ? `${g.doldu} süresi doldu` : g.yakin ? `${g.yakin} süresi yaklaşıyor` : "", ton: g.doldu ? "kirmizi" : g.yakin ? "kehribar" : "",
+        onclick: () => { durum.firma = g.ad; guncelle(); document.getElementById("icerik")?.scrollTo({ top: 0 }); } })));
   }
 
-  const secim = (ad, ilk, secenekler, deger, degisti) => {
-    const s = h("select", { class: "girdi", "aria-label": ad }, h("option", { value: "" }, ilk), secenekler.map((x) => h("option", { value: String(x) }, String(x))));
-    s.value = deger;
-    s.addEventListener("change", () => degisti(s.value));
-    return s;
-  };
+  function guncelle() {
+    const arama = durum.arama.trim();
+    const uygun = tumu.filter((r) => (durum.arsiv || !r.arsiv) && (!durum.yil || String(r.yil) === durum.yil));
+    if (!durum.firma && !arama) { alan.replaceChildren(firmaListesi(uygun)); return; }
+    const g = uygun.filter((r) => (!durum.firma || firmaAdi(r) === durum.firma)
+      && (!arama || eslesir(`${r.baslik} ${r.firma} ${r.kategori} ${r.etiketler} ${r.not} ${r.dosya_adi} ${r.metin || ""}`, arama)))
+      .sort((a, b) => eklenmeZamani(b) - eklenmeZamani(a) || sirala(a.firma, b.firma) || sirala(a.baslik, b.baslik));   // en son eklenen üstte
+    alan.replaceChildren(...[
+      durum.firma && h("button", { class: "firma-filtre", type: "button", "aria-label": `${durum.firma} firmasından çık, tüm firmalar`, onclick: () => { durum.firma = ""; guncelle(); } }, h("span", {}, durum.firma), ikon("kapat", 16)),
+      h("p", { class: "soluk ozet-satir" }, `${g.length} evrak`),
+      g.length ? sayfalamali(g, evrakSatiri) : bosDurum("Evrak bulunamadı."),
+    ].filter(Boolean));
+  }
+
+  const yilSecimi = h("select", { class: "girdi", "aria-label": "Yıl" }, h("option", { value: "" }, metin("sevrak_tum_yillar")), yillar.map((x) => h("option", { value: String(x) }, String(x))));
+  yilSecimi.value = durum.yil;
+  yilSecimi.addEventListener("change", () => { durum.yil = yilSecimi.value; guncelle(); });
   guncelle();
   return h("div", { class: "sayfa" },
     h("p", { class: "soluk" }, metin("sevrak_sayfa_aciklama")),
     veri.yazabilir("sirket_evrak") && ekleDugmesi(md("qpushbutton_evrak_yukle"), () => duz.evrakYukle()),
     h("button", { class: "dugme ikincil genis", type: "button", onclick: () => detayAc("Evrak gönderimi", () => gonderimEkrani(tumu)) }, ikon("indir", 18), "Seç ve gönder (banka, kurum)"),
     aramaKutusu(durum.arama, (v) => { durum.arama = v; guncelle(); }, metin("sevrak_ara_ph")),
-    h("div", { class: "iki-sutun" },
-      secim("Firma", metin("sevrak_tum_firmalar"), firmalar, durum.firma, (v) => { durum.firma = v; guncelle(); }),
-      secim("Yıl", metin("sevrak_tum_yillar"), yillar, durum.yil, (v) => { durum.yil = v; guncelle(); })),
-    arsiv, ozet, sonuc);
+    yilSecimi, arsiv, alan);
 }
 
 const bekliyor = (r) => Boolean(r.aktarim && r.aktarim.durum === "bekliyor");

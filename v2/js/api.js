@@ -160,6 +160,8 @@ export const evrakDriveIndir = (isletme, kayit) => driveIndir({ "x-islem": "indi
 // Liste: { arac: [{ ad, boyut, tarih }], sofor: [...] }
 export const aracEvrakListe = async (isletme, aracId) => (await driveYanit({ "x-islem": "arac_liste", "x-isletme": isletme, "x-kayit": encodeURIComponent(aracId) })).json();
 export const aracEvrakIndir = (isletme, aracId, tur, ad) => driveIndir({ "x-islem": "arac_indir", "x-isletme": isletme, "x-kayit": encodeURIComponent(aracId), "x-tur": tur, "x-dosya": encodeURIComponent(ad) });
+// Telefondan araç ya da şoför evrakı ekleme (tur: "arac" | "sofor"): dosya aracın Drive klasörüne konur, listede hemen görünür. Dönen: { ad }.
+export const aracEvrakYukle = (isletme, aracId, tur, dosya) => cagir("/functions/v1/evrak_drive", { yontem: "POST", govde: dosya, ust: { "Content-Type": dosya.type || "application/octet-stream", "x-islem": "arac_yukle", "x-isletme": isletme, "x-kayit": encodeURIComponent(aracId), "x-tur": tur, "x-ad": encodeURIComponent(dosya.name) } });
 // Okul ödemesine eklenmiş dekont (Drive: Evraklar/Okul_Dekont/<öğrenci>/<dosya>); yetki ve yolun o öğrencinin kaydında geçmesi sunucuda denetlenir.
 export const dekontDriveIndir = (isletme, ogrenci, yol) => driveIndir({ "x-islem": "dekont", "x-isletme": isletme, "x-kayit": encodeURIComponent(ogrenci), "x-dosya": encodeURIComponent(yol) });
 // Telefondan dekont ekleme: dosya Drive'daki Evraklar/Okul_Dekont/<öğrenci adı> klasörüne konur. Dönen: { yol } (ödeme kaydına yazılacak göreli yol).
