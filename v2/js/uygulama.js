@@ -10,6 +10,7 @@ import * as bugun from "./ekranlar/bugun.js";
 import * as okul from "./ekranlar/okul.js";
 import * as muhasebe from "./ekranlar/muhasebe.js";
 import * as filo from "./ekranlar/filo.js";
+import * as kiralik from "./ekranlar/kiralik.js";
 import * as hesap from "./ekranlar/hesap.js";
 import * as evrak from "./ekranlar/evrak.js";
 import * as kullanicilar from "./ekranlar/kullanicilar.js";
@@ -37,6 +38,7 @@ const EKRANLAR = {
   sirket_evrak: () => evrak.ciz(),
   fatura: (alt) => muhasebe.faturaSayfasi(alt),
   arac: (alt) => filo.aracSayfasi(alt),
+  kiralik: (alt) => kiralik.ciz(alt),
   esnaf: () => muhasebe.esnafSayfasi(),
   petrol: () => muhasebe.akaryakitSayfasi(),
   ic_hizmet: () => filo.icHizmetSayfasi(),

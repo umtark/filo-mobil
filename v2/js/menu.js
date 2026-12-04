@@ -6,6 +6,7 @@ import { baslik } from "./metin.js";
 const ALT = {
   fatura: [["tum", baslik("tab_tm_kaytlar")], ["gelen", baslik("tab_gelen_faturalar")], ["giden", baslik("tab_giden_faturalar")], ["ozet", "Aylık Özet"]],
   arac: [["liste", "Araç Listesi"], ["yag", baslik("tab_yakt_kaytlar")], ["bakim", baslik("tab_bakm__servis")], ["harcama", baslik("tab_harcamalar")]],
+  kiralik: [["gider", baslik("kiralik_tab_gider")], ["gelir", baslik("kiralik_tab_gelir")]],
   okul: [["ogrenciler", baslik("okul_tab_ogrenciler")], ["kullanmayan", baslik("okul_tab_srv_kullanmayan")], ["servisler", baslik("okul_tab_servisler")], ["tahsilat", baslik("okul_tab_tahsilat")], ["puantaj", baslik("okul_tab_puantaj")]],
   ayarlar: [["hesap", "Hesap"], ["kullanicilar", "Kullanıcılar"], ["yonetim", "Yönetim"]],
 };
@@ -15,6 +16,7 @@ export const MENU = [
   { id: "sirket_evrak", izin: "sirket_evrak", ikon: "sirket-evrak", metin: "menu_sirket_evrak" },
   { id: "fatura", izin: "fatura", ikon: "fatura", metin: "menu_fatura" },
   { id: "arac", izin: "arac", ikon: "arac", metin: "menu_arac" },
+  { id: "kiralik", izin: "arac", ikon: "arac", metin: "menu_kiralik" },   // masaüstünde de Araç Yönetimi yetkisine bağlıdır
   { id: "esnaf", izin: "esnaf", ikon: "esnaf", metin: "menu_esnaf" },
   { id: "petrol", izin: "petrol", ikon: "akaryakit", metin: "menu_petrol" },
   { id: "ic_hizmet", izin: "ic_hizmet", ikon: "ic-hizmet", metin: "menu_ic_hizmet" },
@@ -23,4 +25,4 @@ export const MENU = [
 ].map((m) => ({ ...m, ad: baslik(m.metin), resim: `ikon/menu/${m.ikon}.png`, alt: ALT[m.id] || [] }));
 
 // Alt çubukta sık kullanılanlar durur (en çok 3); gerisi "Menü"dedir. Sıra: Ana Sayfa, Okul Yönetimi, Fatura Yönetimi, Araç Yönetimi...
-export const ALT_CUBUK_SIRASI = ["dashboard", "okul", "fatura", "arac", "petrol", "esnaf", "ic_hizmet", "sirket_evrak", "ayarlar"];
+export const ALT_CUBUK_SIRASI = ["dashboard", "okul", "fatura", "arac", "kiralik", "petrol", "esnaf", "ic_hizmet", "sirket_evrak", "ayarlar"];

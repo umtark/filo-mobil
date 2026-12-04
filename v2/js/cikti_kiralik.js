@@ -1,0 +1,124 @@
+// Kiralık araç puantajı çıktıları (masaüstündeki kiralik_cikti.py ile aynı düzen): yatay PDF ve Excel; Gider ve Gelir ayrı çıktıdır.
+import { tl, matris } from "./cikti_yardim.js";
+import { sutunHarfi } from "./cikti_xlsx.js";
+import { baslik as mb } from "./metin.js";
+import * as kh from "./kiralik_hesap.js";
+
+const TURUNCU = "#fbbf24";
+const GEREKLI_SUTUN = { gider: "ÖDENECEK TUTAR", gelir: "TUTAR" };
+const AYLIK_TOPLAM = { gider: "TOPLAM ÖDENECEK", gelir: "TOPLAM TAHSİLAT" };
+const YOK = () => mb("kiralik_cikti_bos");
+
+// [{ firma, satirlar }] firma adına göre (satırlar zaten firma/sıra sıralı)
+export function gruplar(satirlar) {
+  const sonuc = [];
+  for (const s of satirlar) {
+    const f = String(s.arac.firma || "");
+    if (!sonuc.length || sonuc[sonuc.length - 1].firma !== f) sonuc.push({ firma: f, satirlar: [] });
+    sonuc[sonuc.length - 1].satirlar.push(s);
+  }
+  return sonuc;
+}
+
+export const tabloBasligi = (ay, firma) => [kh.buyuk(kh.ayAdi(ay)), kh.buyuk(firma), "PUANTAJ"].filter(Boolean).join(" ");
+
+// Çıktının altına yazılan satır notları: "33 S 5343: 07.11.2026 tarihinde başlamıştır", "33 S 5617 toplam yakıt: 49.720,32 ₺".
+export function notlar(satirlar) {
+  const sonuc = [];
+  for (const s of satirlar) {
+    const ad = String(s.arac.plaka || "").trim() || String(s.arac.ad || "").trim();
+    if (s.not.trim()) sonuc.push(`${ad}: ${s.not.trim()}`);
+    if (s.yakit > 0) sonuc.push(`${ad} toplam yakıt: ${tl(s.yakit)}`);
+  }
+  return sonuc;
+}
+
+export function kiralikPdf(ctx, { ay, yon, satirlar }) {
+  if (!satirlar.length) throw new Error(YOK());
+  const b = ctx.belge, n = kh.gunSayisi(ay);
+  ctx.ust(`${mb("kiralik_pdf_baslik")} — ${yon === "gider" ? mb("kiralik_gider") : mb("kiralik_gelir")}`, { donem: false });
+  const gunler = Array.from({ length: n }, (_, i) => i + 1);
+  const sutunlar = [{ b: "", g: 46, hiza: "sol" }, { b: "", g: 17 }, ...gunler.map(() => ({ b: "", g: 4.9 })), { b: "", g: 11 }, { b: "", g: 24 }, { b: "", g: 28, hiza: "sag" }];
+  const baslikHucre = (m, arka = "#334155", renk = "#ffffff") => ({ m, arka, renk, kalin: true });
+  for (const { firma, satirlar: grup } of gruplar(satirlar)) {
+    b.baslik(tabloBasligi(ay, firma), 13);
+    const baslikSatiri = [baslikHucre("TARİH / ARAÇ"), baslikHucre("PLAKA"), ...gunler.map((g) => (kh.haftaSonuMu(ay, g) ? baslikHucre(String(g), TURUNCU, "#0f172a") : baslikHucre(String(g)))),
+      baslikHucre("SEFER"), baslikHucre("FİYAT"), baslikHucre(GEREKLI_SUTUN[yon])];
+    const govde = grup.map((s) => [{ m: s.arac.ad || "", kalin: true, boyut: 6.5 }, s.arac.plaka || "-",
+      ...gunler.map((g) => { const v = String(s.gunler[String(g)] || 0); return kh.haftaSonuMu(ay, g) ? { m: v, arka: TURUNCU } : v; }),
+      { m: String(s.sefer), arka: "#dbeafe", kalin: true }, { m: kh.fiyatEtiketi(s.fiyat, s.kdv_orani, s.tevkifat), boyut: 6.5 }, { m: tl(s.tutar), arka: "#fed7aa", kalin: true, boyut: 8.5 }]);
+    const o = kh.ozet(grup);
+    b.tablo({
+      boyut: 7, baslikYok: true, padXmm: 0.6, sutunlar, satirlar: [baslikSatiri, ...govde],
+      toplam: ["TOPLAM", "", ...gunler.map(() => ""), String(o.sefer), "", tl(o.tutar)], toplamArka: "#e2e8f0",
+    });
+    if (o.kdv > 0) {
+      b.tablo({
+        boyut: 8.5, baslikArka: "#334155", genislikMm: 160, hizala: "sol",
+        sutunlar: [{ b: "Matrah", hiza: "sag" }, { b: "KDV", hiza: "sag" }, { b: "Tevkifat", hiza: "sag" }, { b: AYLIK_TOPLAM[yon], hiza: "sag" }],
+        satirlar: [[tl(o.matrah), tl(o.kdv), tl(o.tevkifat), tl(o.tutar)]],
+      });
+    }
+    for (const m of notlar(grup)) b.paragraf(m, { boyut: 9, renk: "#334155", sonrasi: 2 });
+    b.bosluk(10);
+  }
+  if (gruplar(satirlar).length > 1) b.paragraf(`${AYLIK_TOPLAM[yon]} (${kh.ayAdi(ay)}): ${tl(kh.ozet(satirlar).tutar)}`, { boyut: 12, kalin: true });
+}
+
+// Uygulamadaki hesapla() ile aynı adım adım yuvarlama.
+const tutarFormulu = (sefer, fiyat, kdv, tev) => {
+  const m = `ROUND(${sefer}*${fiyat},2)`, k = `ROUND(${m}*${kdv}/100,2)`;
+  return `${m}+${k}-ROUND(${k}*${tev}/10,2)`;
+};
+
+export function kiralikXlsx(ctx, { ay, yon, satirlar }) {
+  if (!satirlar.length) throw new Error(YOK());
+  const n = kh.gunSayisi(ay), m = matris(), birlestir = [], yukseklik = {};
+  const cSefer = n + 3, cFiyat = n + 4, cKdv = n + 5, cTev = n + 6, cTutar = n + 7;
+  const H = sutunHarfi;
+  const kenar = { renk: "#7f7f7f" };
+  let r = 1;
+  const tutarHucreleri = [];
+  for (const { firma, satirlar: grup } of gruplar(satirlar)) {
+    birlestir.push([r, 1, r, cTutar]);
+    yukseklik[r] = 26;
+    yukseklik[r + 1] = 32;
+    for (let c = 1; c <= cTutar; c++) m.koy(r, c, { v: c === 1 ? tabloBasligi(ay, firma) : "", b: true, boyut: 16, arka: "#92d050", hiza: "orta", kenar });
+    r++;
+    const basliklar = ["TARİH / ARAÇ", "PLAKA", ...Array.from({ length: n }, (_, i) => `${i + 1}\n${kh.GUNLER[kh.haftaGunu(ay, i + 1)]}`), "TOPLAM SEFER", "FİYAT (TL)", "KDV %", "TEVKİFAT (x/10)", GEREKLI_SUTUN[yon]];
+    basliklar.forEach((v, i) => {
+      const c = i + 1, gun = c - 2;
+      const arka = c >= 3 && c <= n + 2 ? (kh.haftaSonuMu(ay, gun) ? "#ffc000" : undefined) : c === cSefer ? "#bdd7ee" : c === cTutar ? "#f4b183" : c >= cFiyat && c <= cTev ? "#fff2cc" : undefined;
+      m.koy(r, c, { v, b: true, arka, hiza: "orta", sar: true, kenar, boyut: 10 });
+    });
+    r++;
+    const ilk = r;
+    for (const s of grup) {
+      m.koy(r, 1, { v: s.arac.ad || "", b: true, kenar, sar: true });
+      m.koy(r, 2, { v: s.arac.plaka || "-", kenar, hiza: "orta" });
+      for (let g = 1; g <= n; g++) m.koy(r, g + 2, { v: s.gunler[String(g)] || 0, kenar, hiza: "orta", arka: kh.haftaSonuMu(ay, g) ? "#ffe699" : undefined });
+      m.koy(r, cSefer, { v: s.sefer, f: `SUM(${H(3)}${r}:${H(n + 2)}${r})`, b: true, kenar, hiza: "orta" });
+      m.koy(r, cFiyat, { v: s.fiyat, kenar, hiza: "orta", fmt: "#,##0.00" });
+      m.koy(r, cKdv, { v: s.kdv_orani, kenar, hiza: "orta" });
+      m.koy(r, cTev, { v: s.tevkifat, kenar, hiza: "orta" });
+      m.koy(r, cTutar, { v: s.tutar, f: tutarFormulu(`${H(cSefer)}${r}`, `${H(cFiyat)}${r}`, `${H(cKdv)}${r}`, `${H(cTev)}${r}`), b: true, boyut: 12, kenar, hiza: "orta", fmt: '#,##0.00 "₺"' });
+      r++;
+    }
+    const o = kh.ozet(grup);
+    for (let c = 1; c <= cTutar; c++) m.koy(r, c, { v: "", kenar, arka: "#e2e8f0" });
+    m.koy(r, 1, { v: "TOPLAM", b: true, kenar, arka: "#e2e8f0" });
+    m.koy(r, cSefer, { v: o.sefer, f: `SUM(${H(cSefer)}${ilk}:${H(cSefer)}${r - 1})`, b: true, kenar, arka: "#e2e8f0", hiza: "orta" });
+    m.koy(r, cTutar, { v: o.tutar, f: `SUM(${H(cTutar)}${ilk}:${H(cTutar)}${r - 1})`, b: true, boyut: 12, kenar, arka: "#e2e8f0", hiza: "orta", fmt: '#,##0.00 "₺"' });
+    tutarHucreleri.push(`${H(cTutar)}${r}`);
+    r++;
+    for (const t of notlar(grup)) { m.koy(r, 1, { v: t, i: true }); r++; }
+    r += 2;
+  }
+  if (tutarHucreleri.length > 1) {
+    m.koy(r, 1, { v: `${AYLIK_TOPLAM[yon]} (${kh.ayAdi(ay)})`, b: true, boyut: 12 });
+    m.koy(r, cTutar, { v: kh.ozet(satirlar).tutar, f: tutarHucreleri.join("+"), b: true, boyut: 12, fmt: '#,##0.00 "₺"', hiza: "orta" });
+  }
+  const s = m.satirlar();
+  const genislik = [46, 14, ...Array.from({ length: n }, () => 4.6), 11, 14, 8, 11, 20];
+  return [{ ad: `${kh.ayAdi(ay)} Puantaj`.slice(0, 31), satirlar: s, genislik, birlestir, yukseklik, dondur: 0 }];
+}

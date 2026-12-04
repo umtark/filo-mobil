@@ -1,0 +1,303 @@
+// Kiralık Araçlar (masaüstündeki "Kiralık Araçlar" sayfasının aynısı): Gider (bizim ödediklerimiz) ve Gelir (bize ödenenler) puantajı, ay ay günlük sefer girişi,
+// fiyat / KDV / tevkifat ile ay tutarı, ödeme planı, PDF ve Excel. Hesap kuralları kiralik_hesap.js'dedir; kayıtlar masaüstüyle aynı tablolardadır.
+import { h, ikon, kart, satir, bosDurum, panelAc, detayAc, detayYenile, geri, kokuYenile, toast } from "../ui.js";
+import * as veri from "../veri.js";
+import { formAc, onayAc, ekleDugmesi, islemDugmeleri } from "../form.js";
+import { ciktiDugmeleri } from "../cikti.js";
+import { kiralikPdf, kiralikXlsx } from "../cikti_kiralik.js";
+import * as kh from "../kiralik_hesap.js";
+import { paraKesin, sayi, sayiYaz } from "../bicim.js";
+import { baslik as mb, etiket as me, duz, doldur } from "../metin.js";
+
+export const durum = { ay: kh.bugunAy(), firma: "" };
+
+const BOYAMA = [0, 1, 2, 3, 4];
+let boyama = 1;   // gün hücresine dokununca yazılan sefer sayısı
+
+// ── Bekleyen yazımlar ───────────────────────────────────────────────────────
+// Gün girişleri ekranda anında görünür, kısa bir bekleyişten sonra (aynı aracın birkaç gününü art arda girerken tek istek) kaydedilir. Bekleyenler ekran yeniden
+// çizilse bile korunur ve gösterilen verinin üzerine uygulanır.
+const bekleyen = new Map();   // puantaj kimliği -> { arac, ay, indeks, gunler: Map(gün -> sefer), alanlar }
+let zamanlayici = null;
+let yazim = Promise.resolve();
+
+const bekleyeniUygula = (p, b) => {
+  const gunler = { ...(p.gunler || {}) };
+  for (const [g, d] of b.gunler) { if (d > 0) gunler[g] = d; else delete gunler[g]; }
+  return { ...p, ...(b.alanlar || {}), gunler: kh.gunleriTemizle(gunler, b.ay) };
+};
+
+function bekleyenleriGoster(araclar, indeks) {
+  for (const b of bekleyen.values()) {
+    const arac = araclar.find((a) => a.id === b.arac.id) || b.arac;
+    (indeks[arac.id] ||= {})[b.ay] = bekleyeniUygula(kh.puantajHazirla(arac, indeks, b.ay), b);
+  }
+}
+
+function planla(arac, ay, indeks, degisiklik) {
+  const id = kh.puantajId(arac.id, ay);
+  const b = bekleyen.get(id) || { arac, ay, gunler: new Map(), alanlar: null };
+  b.indeks = indeks;
+  degisiklik(b);
+  bekleyen.set(id, b);
+  clearTimeout(zamanlayici);
+  zamanlayici = setTimeout(bosalt, 800);
+}
+
+export function bosalt() {
+  clearTimeout(zamanlayici);
+  yazim = yazim.then(async () => {
+    const isler = [...bekleyen.entries()];
+    bekleyen.clear();
+    let yazildi = false;
+    for (const [id, b] of isler) {
+      try {
+        await veri.kiralikPuantajYaz(b.arac, b.ay, b.indeks, (p) => bekleyeniUygula(p, b));
+        yazildi = true;
+      } catch (e) {
+        toast(e.message, "hata");
+        if (!bekleyen.has(id)) bekleyen.set(id, b);   // yeniden denenebilsin (bir sonraki girişte ya da elle)
+      }
+    }
+    if (yazildi) kokuYenile();   // alttaki liste güncel tutarı göstersin
+  });
+  return yazim;
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden && bekleyen.size) bosalt(); });
+
+async function yukle() {
+  const [araclar, puantajlar] = await Promise.all([veri.kiralikAraclar(), veri.kiralikPuantaj()]);
+  const indeks = kh.indeksle(puantajlar);
+  bekleyenleriGoster(araclar, indeks);
+  return { araclar, indeks };
+}
+
+// ── Ay ve firma seçimi ──────────────────────────────────────────────────────
+function aySecici() {
+  const git = (n) => { durum.ay = kh.ayEkle(durum.ay, n); kokuYenile(); };
+  return h("div", { class: "ay-cubugu" },
+    h("button", { class: "ikon-dugme", type: "button", "aria-label": "Önceki ay", onclick: () => git(-1) }, ikon("geri")),
+    h("button", { class: "ay-adi", type: "button", "aria-label": "Ay ve yıl seç", onclick: ayPaneli }, kh.ayAdi(durum.ay)),
+    h("button", { class: "ikon-dugme", type: "button", "aria-label": "Sonraki ay", onclick: () => git(1) }, ikon("sag")));
+}
+
+// Herhangi bir ay ve yıl seçilebilir (sınır yok).
+function ayPaneli() {
+  const ay = h("select", { class: "girdi", "aria-label": "Ay" }, Array.from({ length: 12 }, (_, i) => h("option", { value: String(i + 1) }, kh.ayAdi(`2000-${String(i + 1).padStart(2, "0")}`).split(" ")[0])));
+  ay.value = String(Number(durum.ay.slice(5, 7)));
+  const yil = h("input", { class: "girdi", type: "text", inputmode: "numeric", maxlength: "4", "aria-label": "Yıl", value: durum.ay.slice(0, 4) });
+  const hata = h("p", { class: "hata-metin", role: "alert", hidden: true });
+  const panel = panelAc("Ay seç", h("div", { class: "form" }, h("div", { class: "iki-sutun" }, ay, yil), hata,
+    h("button", { class: "dugme birincil genis", type: "button", onclick: () => {
+      if (!/^\d{4}$/.test(yil.value.trim()) || Number(yil.value) < 1) { hata.textContent = "Yılı dört haneli yazın."; hata.hidden = false; return; }
+      durum.ay = `${yil.value.trim()}-${ay.value.padStart(2, "0")}`;
+      panel.kapat();
+      kokuYenile();
+    } }, "Göster")));
+}
+
+function secimAlani(etiket, secenekler, deger, degisti) {
+  const s = h("select", { class: "girdi", "aria-label": etiket }, secenekler.map(([k, ad]) => h("option", { value: k }, ad)));
+  s.value = deger;
+  s.addEventListener("change", () => degisti(s.value));
+  return h("label", { class: "alan" }, h("span", {}, etiket), s);
+}
+
+// ── Ana ekran: Gider / Gelir ────────────────────────────────────────────────
+export async function ciz(alt = "gider") {
+  const yon = alt === "gelir" ? "gelir" : "gider";
+  const { araclar, indeks } = await yukle();
+  const yaz = veri.yazabilir("arac");
+  const firmalar = kh.firmalar(araclar, yon);
+  if (durum.firma && !firmalar.includes(durum.firma)) durum.firma = "";
+  const satirlar = kh.liste(araclar, indeks, yon, durum.ay, durum.firma || null);
+  const o = kh.ozet(satirlar);
+  const etiket = yon === "gider" ? me("kiralik_ozet_odenecek") : me("kiralik_ozet_tahsilat");
+  const bilgi = (e, d, ton = "") => h("div", { class: "bilgi" }, h("span", { class: "bilgi-etiket" }, e), h("span", { class: "bilgi-deger " + ton }, d));
+
+  const ozet = kart(
+    h("p", { class: "kart-etiket" }, `${etiket} (${kh.ayAdi(durum.ay)})`),
+    h("p", { class: "buyuk-sayi" }, paraKesin(o.tutar)),
+    h("p", { class: "soluk" }, `${satirlar.length} kayıt · ${sayiYaz(o.sefer)} ${me("kiralik_col_sefer").toLocaleLowerCase("tr")}`),
+    o.kdv > 0 && bilgi("Matrah", paraKesin(o.matrah)), o.kdv > 0 && bilgi("KDV", paraKesin(o.kdv)), o.tevkifat > 0 && bilgi(me("kiralik_tevkifat"), paraKesin(o.tevkifat), "kehribar"));
+
+  const kayitlar = satirlar.length
+    ? kart(h("div", { class: "liste liste-sakin" }, satirlar.map((s) => satir({
+      baslik: s.arac.ad + (s.arac.aktif === false ? " (pasif)" : ""),
+      alt: [s.arac.plaka, kh.fiyatEtiketi(s.fiyat, s.kdv_orani, s.tevkifat), `Ödeme: ${kh.ayAdi(s.odemeAy)}`].filter(Boolean).join(" · "),
+      sag: paraKesin(s.tutar), sagAlt: `${sayiYaz(s.sefer)} ${me("kiralik_col_sefer").toLocaleLowerCase("tr")}`,
+      onclick: () => detayAc(s.arac.ad, () => detay(s.arac.id)), kayit: `kiralik_araclar/${s.arac.id}`,
+    }))))
+    : bosDurum(araclar.some((a) => a.yon === yon) ? "Bu ay için gösterilecek kayıt yok." : "Henüz kiralık araç eklenmemiş.");
+
+  return h("div", { class: "sayfa" },
+    aySecici(),
+    firmalar.length > 0 && secimAlani(mb("kiralik_firma").replace(/:$/, ""), [["", mb("kiralik_tum_firmalar")], ...firmalar.map((f) => [f, f])], durum.firma, (v) => { durum.firma = v; kokuYenile(); }),
+    ozet,
+    yaz && ekleDugmesi(duz("kiralik_btn_ekle"), () => aracFormu(null, yon, araclar)),
+    h("div", { class: "cikti-grup" },
+      ciktiDugmeleri({ dosya: `kiralik_${yon}_${durum.ay}`, pdf: { ad: duz("kiralik_btn_pdf"), yatay: true, altSol: mb("kiralik_pdf_baslik"), uret: (c) => kiralikPdf(c, { ay: durum.ay, yon, satirlar }) } }),
+      ciktiDugmeleri({ dosya: `kiralik_${yon}_${durum.ay}`, xlsx: { ad: duz("kiralik_btn_xlsx"), uret: (c) => kiralikXlsx(c, { ay: durum.ay, yon, satirlar }) } }),
+      h("button", { class: "dugme ikincil kucuk", type: "button", onclick: () => planPaneli(yon, araclar, indeks) }, ikon("takvim", 18), duz(yon === "gider" ? "kiralik_plan_gider" : "kiralik_plan_gelir"))),
+    kayitlar);
+}
+
+// ── Ödeme / tahsilat planı ──────────────────────────────────────────────────
+function planPaneli(yon, araclar, indeks) {
+  let ay = kh.bugunAy();
+  const kok = h("div", { class: "form" });
+  const ciz = () => {
+    const plan = kh.odemePlani(araclar, indeks, yon, ay);
+    const toplam = kh.ozet(plan).tutar;
+    kok.replaceChildren(
+      h("div", { class: "ay-cubugu" },
+        h("button", { class: "ikon-dugme", type: "button", "aria-label": "Önceki ay", onclick: () => { ay = kh.ayEkle(ay, -1); ciz(); } }, ikon("geri")),
+        h("strong", {}, kh.ayAdi(ay)),
+        h("button", { class: "ikon-dugme", type: "button", "aria-label": "Sonraki ay", onclick: () => { ay = kh.ayEkle(ay, 1); ciz(); } }, ikon("sag"))),
+      h("p", { class: "soluk" }, yon === "gider" ? mb("kiralik_plan_ay") : mb("kiralik_plan_ay_gelir")),
+      plan.length
+        ? kart(h("div", { class: "liste liste-sakin" }, plan.map((s) => satir({ baslik: s.arac.ad, alt: [s.arac.plaka, `${kh.ayAdi(s.ay)} ${mb("kiralik_puantaj_ayi").toLocaleLowerCase("tr")}`, `${sayiYaz(s.sefer)} ${me("kiralik_col_sefer").toLocaleLowerCase("tr")}`].filter(Boolean).join(" · "), sag: paraKesin(s.tutar) }))))
+        : bosDurum("Bu ay için ödeme/tahsilat yok."),
+      h("p", { class: "buyuk-sayi baslik" }, paraKesin(toplam)),
+      h("p", { class: "soluk" }, `${plan.length} kayıt · ${yon === "gider" ? me("kiralik_ozet_odenecek") : me("kiralik_ozet_tahsilat")}`));
+  };
+  ciz();
+  panelAc(duz(yon === "gider" ? "kiralik_plan_gider" : "kiralik_plan_gelir"), kok);
+}
+
+// ── Araç detayı: günlük puantaj ─────────────────────────────────────────────
+async function detay(aracId) {
+  const { araclar, indeks } = await yukle();
+  const arac = araclar.find((a) => a.id === aracId);
+  if (!arac) return bosDurum("Kayıt bulunamadı.");
+  const yaz = veri.yazabilir("arac"), ay = durum.ay, n = kh.gunSayisi(ay);
+  let p = kh.puantajHazirla(arac, indeks, ay);
+  const hesap = () => kh.satir(arac, { ...indeks, [arac.id]: { ...(indeks[arac.id] || {}), [ay]: p } }, ay);
+
+  const tutar = h("p", { class: "buyuk-sayi" }), sefer = h("span", { class: "bilgi-deger" }), fiyat = h("span", { class: "bilgi-deger" }), odeme = h("span", { class: "bilgi-deger" });
+  const bilgi = (e, d) => h("div", { class: "bilgi" }, h("span", { class: "bilgi-etiket" }, e), d);
+  function toplamlar() {
+    const s = hesap();
+    tutar.textContent = paraKesin(s.tutar);
+    sefer.textContent = sayiYaz(s.sefer);
+    fiyat.textContent = kh.fiyatEtiketi(s.fiyat, s.kdv_orani, s.tevkifat);
+    odeme.textContent = kh.ayAdi(s.odemeAy);
+  }
+
+  // Takvim: dokunulan güne seçili sefer sayısı yazılır; aynı değere tekrar dokunmak günü sıfırlar.
+  const hucreler = new Map();
+  const izgara = h("div", { class: "kiralik-izgara", role: "grid", "aria-label": `${kh.ayAdi(ay)} günlük sefer sayıları` });
+  kh.GUNLER.forEach((g) => izgara.append(h("span", { class: "kiralik-baslik" }, g)));
+  for (let i = 0; i < kh.haftaGunu(ay, 1); i++) izgara.append(h("span"));
+  const goster = (g) => {
+    const d = hucreler.get(g), v = Number(p.gunler[String(g)] || 0);
+    d.dugme.querySelector(".kg-deger").textContent = sayiYaz(v);
+    d.dugme.classList.toggle("dolu", v > 0);
+    d.dugme.setAttribute("aria-label", `${g} ${kh.ayAdi(ay)}: ${sayiYaz(v)} sefer`);
+  };
+  const gunYaz = (g, deger) => {
+    const gunler = { ...p.gunler };
+    if (deger > 0) gunler[String(g)] = deger; else delete gunler[String(g)];
+    p = { ...p, gunler };
+    planla(arac, ay, indeks, (b) => b.gunler.set(String(g), deger));
+    goster(g);
+  };
+  for (let g = 1; g <= n; g++) {
+    const dugme = h("button", { class: "kiralik-gun" + (kh.haftaSonuMu(ay, g) ? " hafta-sonu" : ""), type: "button", disabled: !yaz,
+      onclick: () => { const mevcut = Number(p.gunler[String(g)] || 0); gunYaz(g, mevcut === boyama ? 0 : boyama); toplamlar(); } },
+    h("span", { class: "kg-no" }, String(g)), h("strong", { class: "kg-deger" }, "0"));
+    hucreler.set(g, { dugme });
+    izgara.append(dugme);
+    goster(g);
+  }
+  const doldur_ = (sadeceIsGunu) => { for (let g = 1; g <= n; g++) if (!(sadeceIsGunu && kh.haftaSonuMu(ay, g))) gunYaz(g, boyama); toplamlar(); };
+
+  const secenekler = h("div", { class: "cipler cipler-sar", role: "group", "aria-label": mb("kiralik_gunluk_sefer").replace(/:$/, "") });
+  const secenekCiz = () => {
+    const ozel = !BOYAMA.includes(boyama);
+    secenekler.replaceChildren(...BOYAMA.map((d) => h("button", { class: "cip" + (d === boyama ? " secili" : ""), type: "button", "aria-pressed": String(d === boyama), onclick: () => { boyama = d; secenekCiz(); } }, String(d))),
+      h("button", { class: "cip" + (ozel ? " secili" : ""), type: "button", "aria-pressed": String(ozel), onclick: ozelSefer }, ozel ? sayiYaz(boyama) : "Diğer…"));
+  };
+  function ozelSefer() {
+    const g = h("input", { class: "girdi", type: "text", inputmode: "decimal", "aria-label": mb("kiralik_sefer_sayisi"), value: BOYAMA.includes(boyama) ? "" : sayiYaz(boyama) });
+    const panel = panelAc(mb("kiralik_sefer_sayisi"), h("form", { class: "form", onsubmit: (e) => { e.preventDefault(); boyama = Math.max(0, sayi(g.value)); panel.kapat(); secenekCiz(); } },
+      h("label", { class: "alan" }, h("span", {}, mb("kiralik_gunluk_sefer")), g), h("button", { class: "dugme birincil genis", type: "submit" }, "Tamam")));
+  }
+  secenekCiz();
+
+  // Bu ayın değerleri: fiyat değişimi geçmiş ayları etkilemez
+  const alan = (etiket, girdi) => h("label", { class: "alan" }, h("span", {}, etiket), girdi);
+  const para = (v) => h("input", { class: "girdi", type: "text", inputmode: "decimal", autocomplete: "off", value: v ? String(v).replace(".", ",") : "" });
+  const gFiyat = para(p.fiyat), gKdv = para(p.kdv_orani), gYakit = para(p.yakit);
+  const gTev = h("select", { class: "girdi", "aria-label": me("kiralik_tevkifat") }, kh.TEVKIFAT_SECENEKLERI.map(([k, ad]) => h("option", { value: String(k) }, ad)));
+  gTev.value = String(p.tevkifat);
+  const gNot = h("input", { class: "girdi", type: "text", maxlength: "300", value: p.not || "", placeholder: mb("kiralik_not_ph") });
+  const kaydet = h("button", { class: "dugme birincil genis", type: "button" }, duz("kiralik_uygula"));
+  kaydet.onclick = async () => {
+    const alanlar = { fiyat: Math.max(0, sayi(gFiyat.value)), kdv_orani: Math.max(0, sayi(gKdv.value)), tevkifat: Number(gTev.value), yakit: Math.max(0, sayi(gYakit.value)), not: gNot.value.trim() };
+    p = { ...p, ...alanlar };
+    planla(arac, ay, indeks, (b) => { b.alanlar = { ...(b.alanlar || {}), ...alanlar }; });
+    toplamlar();
+    kaydet.disabled = true;
+    try { await bosalt(); toast(mb("kiralik_kaydedildi"), "basari"); } finally { kaydet.disabled = false; }
+  };
+
+  toplamlar();
+  return h("div", { class: "sayfa" },
+    kart(
+      h("p", { class: "soluk" }, [arac.plaka, arac.firma].filter(Boolean).join(" · ")),
+      h("p", { class: "kart-etiket" }, `${yonuOku(arac) === "gider" ? me("kiralik_ozet_odenecek") : me("kiralik_ozet_tahsilat")} · ${kh.ayAdi(ay)}`), tutar,
+      bilgi(me("kiralik_col_sefer"), sefer), bilgi(me("kiralik_col_fiyat"), fiyat), bilgi(me("kiralik_odeme_zamani"), odeme)),
+    kart(h("h3", {}, mb("kiralik_gunluk_sefer").replace(/:$/, "")), yaz && h("p", { class: "ipucu" }, "Önce sefer sayısını seçin, sonra günlere dokunun. Aynı güne tekrar dokunmak sıfırlar."), yaz && secenekler, izgara,
+      yaz && h("div", { class: "dugme-sirasi" },
+        h("button", { class: "dugme ikincil kucuk", type: "button", onclick: () => doldur_(true) }, duz("kiralik_menu_is_gunu")),
+        h("button", { class: "dugme ikincil kucuk", type: "button", onclick: () => doldur_(false) }, duz("kiralik_menu_tum_gunler")),
+        h("button", { class: "dugme ikincil kucuk", type: "button", onclick: () => { const t = boyama; boyama = 0; doldur_(false); boyama = t; } }, duz("kiralik_menu_temizle")))),
+    yaz && kart(h("h3", {}, `${kh.ayAdi(ay)} · Ayın değerleri`),
+      h("div", { class: "iki-sutun" }, alan(me("kiralik_fiyat"), gFiyat), alan("KDV (%)", gKdv)),
+      h("div", { class: "iki-sutun" }, alan(me("kiralik_tevkifat"), gTev), alan(mb("kiralik_yakit").trim(), gYakit)),
+      alan(me("kiralik_not"), gNot), kaydet),
+    yaz && islemDugmeleri({ duzenle: () => aracFormu(arac, arac.yon, araclar, true), sil: () => aracSil(arac, indeks) }));
+}
+
+const yonuOku = (arac) => (arac.yon === "gelir" ? "gelir" : "gider");
+
+// ── Araç kaydı ──────────────────────────────────────────────────────────────
+function aracFormu(arac, yonu, araclar, detaydan = false) {
+  const k = arac || kh.yeniArac(yonu, "");
+  const sira = arac ? kh.yeniArac(yonu, "").sira : Math.max(0, ...araclar.filter((a) => a.yon === yonu).map((a) => sayi(a.sira))) + 1;
+  formAc({
+    baslik: mb("kiralik_dlg_baslik"), deger: { ...k, sira: arac ? k.sira : sira, tevkifat: String(k.tevkifat || 0) },
+    alanlar: [
+      { ad: "ad", etiket: me("kiralik_ad"), zorunlu: true, buyuk: false, yerTutucu: mb("kiralik_ad_ph") },
+      { yan: [{ ad: "plaka", etiket: me("kiralik_plaka") }, { ad: "firma", etiket: me("kiralik_firma"), liste: kh.firmalar(araclar, yonu), ipucu: mb("kiralik_firma_ipucu") }] },
+      { yan: [{ ad: "fiyat", etiket: me("kiralik_fiyat"), tur: "para" }, { ad: "kdv_orani", etiket: `${me("kiralik_kdv")} (%)`, tur: "para", ipucu: mb("kiralik_kdv_ipucu") }] },
+      { yan: [{ ad: "tevkifat", etiket: me("kiralik_tevkifat"), tur: "secim", bos: false, secenekler: kh.TEVKIFAT_SECENEKLERI.map(([v, ad]) => [String(v), ad]) },
+        { ad: "odeme_gecikme", etiket: `${me("kiralik_odeme_zamani")} (${mb("kiralik_ay_sonra").trim()})`, tur: "sayi", tamSayi: true, sifirGoster: true, ipucu: mb("kiralik_gecikme_ipucu") }] },
+      { ad: "sira", etiket: me("kiralik_sira"), tur: "sayi", tamSayi: true, sifirGoster: true },
+      { ad: "aktif", etiket: mb("kiralik_aktif"), tur: "onay" },
+      { ad: "not", etiket: me("kiralik_not"), tur: "uzun", satir: 2 },
+    ],
+    kaydet: async (g) => {
+      const alanlar = { ...g, tevkifat: Number(g.tevkifat), fiyat: Math.max(0, g.fiyat), kdv_orani: Math.max(0, g.kdv_orani), odeme_gecikme: Math.max(0, g.odeme_gecikme), sira: Math.max(0, g.sira) };
+      if (arac) await veri.kayitKaydet(kh.ARAC_TABLOSU, arac.id, (v) => ({ ...v, ...alanlar }));
+      else await veri.kayitKaydet(kh.ARAC_TABLOSU, null, () => ({ ...kh.yeniArac(yonu, veri.yeniKimlik()), ...alanlar }));
+      await detayYenile({ kok: true });
+    },
+    sil: undefined,
+  });
+}
+
+async function aracSil(arac, indeks) {
+  const aylar = Object.values(indeks[arac.id] || {});
+  if (!(await onayAc("Silinsin mi?", doldur("kiralik_sil_onay", { ad: arac.ad, n: aylar.length })))) return;
+  try {
+    await bosalt();
+    for (const p of aylar) await veri.kayitSil(kh.PUANTAJ_TABLOSU, p.id, { bildirimsiz: true });
+    await veri.kayitSil(kh.ARAC_TABLOSU, arac.id);
+    toast("Silindi", "basari");
+    geri();
+    await new Promise((r) => setTimeout(r, 150));
+    await detayYenile({ kok: true });
+  } catch (e) { toast(e.message, "hata"); }
+}

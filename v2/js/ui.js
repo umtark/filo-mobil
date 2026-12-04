@@ -54,6 +54,7 @@ const YOLLAR = {
   goz: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
   kapat: "M6 6l12 12M18 6L6 18",
   zil: "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4l2-2zM10 21h4",
+  takvim: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
 };
 
 export function ikon(ad, boyut = 22) {
@@ -105,6 +106,8 @@ export function panelAc(baslik, icerik) {
 const yigin = [];
 let kokYenileyici = () => {};
 export const kokYenileyiciAyarla = (f) => { kokYenileyici = f; };
+// Açık detay ekranına dokunmadan yalnızca alttaki ana ekranı yeniden çizer (detayda yazarken ekran titremesin).
+export const kokuYenile = () => kokYenileyici();
 
 export function detayAc(baslik, kur) {
   yigin.push({ baslik, kur });

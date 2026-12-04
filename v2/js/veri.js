@@ -4,6 +4,7 @@ import { markaUygula } from "./marka.js";
 import { MENU } from "./menu.js";
 import { okulListesi, servisKullanmayanListesi, servisListesi, faturaKaydi, esnafKaydi, aracKaydi, akaryakitListesi, icHizmetListesi } from "./hesap.js";
 import * as dn from "./donem.js";
+import * as kh from "./kiralik_hesap.js";
 import * as kalici from "./kalici_depo.js";
 
 export const baglam = { isletme: null, uye: null, lisans: null, isletmeAdi: "", platform: false, bakim: null };
@@ -248,6 +249,8 @@ export const akaryakit = async () => {
 };
 export const icHizmet = () => ham("ic_hizmetler").then(icHizmetListesi);
 export const sirketEvraklari = () => ham("sirket_evraklari");
+export const kiralikAraclar = () => ham("kiralik_araclar");
+export const kiralikPuantaj = () => ham("kiralik_puantaj");
 export const icFiyatlar = () => ham("ic_hizmet_fiyatlar");
 export const icYerler = () => ham("ic_gidilen_yerler");
 export const icSoforler = () => ham("ic_soforler");
@@ -281,6 +284,7 @@ const BILDIRIM = {
   ic_hizmetler: ["İç Hizmet", (k) => k.gidilen_yer],
   okul_ogrenciler: ["Okul", (k) => k.ad_soyad || k.plaka],
   sirket_evraklari: ["Şirket Evrakı", (k) => k.baslik],
+  kiralik_araclar: ["Kiralık Araç", (k) => k.ad],
 };
 
 // hedef: "tablo/kayıt kimliği" (isteğe bağlı); bildirime dokunan, ilgili kaydı doğrudan açar.
@@ -344,15 +348,30 @@ export async function topluEkle(tablo, kayitlar, ilerle = () => {}) {
   }
 }
 
-export async function kayitSil(tablo, id) {
+export async function kayitSil(tablo, id, { bildirimsiz = false } = {}) {
   try {
     const s = await api.sorgu(`${tablo}?select=surum,data&${kimlikFiltresi(id)}&silindi=eq.false`);
     if (!s.length) return;
     const donen = await api.guncelle(tablo, `${kimlikFiltresi(id)}&surum=eq.${s[0].surum}`, { silindi: true });
     if (!donen || !donen.length) throw new Error(CAKISMA);
-    kayitBildir(tablo, "sildi", s[0].data);
+    if (!bildirimsiz) kayitBildir(tablo, "sildi", s[0].data);
   } finally {
     tabloTazele(tablo);
+  }
+}
+
+// Kiralık araç puantajı: bir aracın bir ayı tek kayıttır (kimlik "<araç>_<ay>"). degistir(kayit) sunucudaki GÜNCEL kaydı alır (yoksa boş ay kaydını), böylece
+// başka biri aynı ayın başka bir gününü girmişse o gün ezilmez. Kayıt yoksa eklenir; aynı anda başkası eklemişse güncelleme olarak yeniden denenir. Bildirim gitmez (günlük giriş).
+export async function kiralikPuantajYaz(arac, ay, indeks, degistir) {
+  const id = kh.puantajId(arac.id, ay);
+  const guncelle = () => kayitKaydet(kh.PUANTAJ_TABLOSU, id, (v) => ({ ...degistir(v), id }), { bildirimsiz: true });
+  const ekle = () => kayitKaydet(kh.PUANTAJ_TABLOSU, null, () => ({ ...degistir(kh.puantajHazirla(arac, indeks, ay)), id }), { bildirimsiz: true });
+  const varMi = (await ham(kh.PUANTAJ_TABLOSU)).some((x) => x.id === id);
+  try { return await (varMi ? guncelle() : ekle()); }
+  catch (e) {
+    if (varMi && /bulunamadı/.test(e.message)) return ekle();   // başkası silmiş
+    if (!varMi) { tabloTazele(kh.PUANTAJ_TABLOSU); return guncelle(); }   // başkası araya eklemiş
+    throw e;
   }
 }
 

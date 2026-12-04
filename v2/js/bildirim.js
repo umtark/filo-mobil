@@ -1,4 +1,4 @@
-// Bildirimler: işletmede alıcı seçilmiş kullanıcıların (varsayılan sahip ve yöneticiler) yetkili olduğu modüllerdeki başkalarının işlemleri ve platform duyuruları;
+﻿// Bildirimler: işletmede alıcı seçilmiş kullanıcıların (varsayılan sahip ve yöneticiler) yetkili olduğu modüllerdeki başkalarının işlemleri ve platform duyuruları;
 // zil listesinde ve (açıksa) anlık bildirim olarak görünür. Kimin ne göreceğini sunucu (supabase/bildirim2.sql) belirler.
 import * as api from "./api.js";
 import * as veri from "./veri.js";
@@ -20,7 +20,7 @@ export const bildirimGitAyarla = (f) => { git = f; };
 export const uyeMi = () => Boolean(veri.baglam.uye);
 
 // Bildirim kategorisinden (Fatura, Okul, ...) açılacak ana ekran; sw.js içindeki aynı eşlemeyle tutarlı kalmalı.
-const HEDEFLER = [[/fatura/, "fatura"], [/ara[cç]/, "arac"], [/esnaf/, "esnaf"], [/akaryak/, "petrol"], [/i[çc] hizmet/, "ic_hizmet"], [/okul|servis|öğrenci|mobil/, "okul"], [/evrak/, "sirket_evrak"], [/ayarlar|giriş/, "ayarlar"]];
+const HEDEFLER = [[/fatura/, "fatura"], [/kiral[iı]k/, "kiralik"], [/ara[cç]/, "arac"], [/esnaf/, "esnaf"], [/akaryak/, "petrol"], [/i[çc] hizmet/, "ic_hizmet"], [/okul|servis|öğrenci|mobil/, "okul"], [/evrak/, "sirket_evrak"], [/ayarlar|giriş/, "ayarlar"]];
 export const bildirimHedefi = (kategori) => {
   const k = String(kategori || "").toLocaleLowerCase("tr");
   const b = HEDEFLER.find(([rx]) => rx.test(k));

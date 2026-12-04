@@ -250,6 +250,17 @@ body.detay-acik { overflow: hidden; }
 .arama-girdi { flex: 1; min-width: 0; align-self: stretch; border: 0; background: none; outline: 0; color: var(--yazi); font-size: 16px; }
 .ay-cubugu { display: flex; align-items: center; justify-content: space-between; }
 .ay-cubugu strong { font-size: 17px; }
+.ay-adi { flex: 1; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; font-weight: 700; }
+
+/* ── Kiralık araç puantajı: ayın takvimi (Pzt ilk gün), hafta sonları sarı ── */
+.kiralik-izgara { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 6px 0; }
+.kiralik-baslik { text-align: center; font-size: 12px; color: var(--soluk); padding-bottom: 2px; }
+.kiralik-gun { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-height: 54px; padding: 4px 0; border-radius: 10px; border: 1px solid var(--cizgi); background: var(--yuzey2); color: var(--yazi); }
+.kiralik-gun.hafta-sonu { background: color-mix(in srgb, #fbbf24 22%, var(--yuzey2)); border-color: color-mix(in srgb, #fbbf24 45%, var(--cizgi)); }
+.kiralik-gun.dolu { border-color: var(--yesil); }
+.kiralik-gun .kg-no { font-size: 11px; color: var(--soluk); line-height: 1.1; }
+.kiralik-gun .kg-deger { font-size: 20px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kiralik-gun:disabled { opacity: 1; cursor: default; }
 
 /* ── Form ve panel ── */
 .form { display: flex; flex-direction: column; gap: 14px; }
