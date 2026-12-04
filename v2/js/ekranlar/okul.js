@@ -11,7 +11,7 @@ import { para, paraKesin, sayi, sayiYaz, tarihYaz, tarihCoz, ayAdi, ayAnahtari, 
 import { ekleDugmesi, islemDugmeleri } from "../form.js";
 import * as ed from "../duzenle.js";
 import { ciktiDugmeleri } from "../cikti.js";
-import { ogrenciListesiXlsx, kullanmayanXlsx, servislerPdf, servislerXlsx, servisOgrenciPdf, servisOgrenciXlsx, puantajPdf, tahsilatOzetPdf, tahsilatDetayPdf, tahsilatXlsx, ogrenciOdemePdf, indirimPdf } from "../cikti_okul.js";
+import { ogrenciListesiXlsx, kullanmayanXlsx, servislerPdf, servislerXlsx, servisOgrenciPdf, servisOgrenciXlsx, puantajPdf, tahsilatOzetPdf, tahsilatDetayPdf, tahsilatXlsx, ogrenciOdemePdf, indirimPdf, indirimSatirlari, indirimOzeti } from "../cikti_okul.js";
 import { gelenGunSayisi, gelmeyenGunler, odenecekTutar } from "../puantaj.js";
 import { kalanYaz, belgeTonu } from "./filo.js";
 
@@ -29,8 +29,68 @@ function tahsilatCiktilari(liste) {
   return h("div", { class: "cikti-grup" },
     ciktiDugmeleri({ dosya: "tahsilat_ozet", xlsx: { ad: duz("tah_excel_btn"), uret: (c) => tahsilatXlsx(c, liste) } }),
     ciktiDugmeleri({ dosya: "tahsilat_ozet", pdf: { ad: duz("pdf_aktar"), yatay: true, altSol: "Tahsilat Raporu — Dönem Özeti", uret: (c) => tahsilatOzetPdf(c, liste) } }),
-    ciktiDugmeleri({ dosya: "tahsilat_detay", pdf: { ad: mb("tah_pdf_detay_btn"), yatay: false, altSol: "Tahsilat Raporu — Detaylı Döküm", uret: (c) => tahsilatDetayPdf(c, liste) } }),
-    ciktiDugmeleri({ dosya: "indirim_analizi", pdf: { ad: mb("tah_ic_kayip"), yatay: false, altSol: "İndirim Analizi", uret: async (c) => indirimPdf(c, await okulHam()) } }));
+    ciktiDugmeleri({ dosya: "tahsilat_detay", pdf: { ad: mb("tah_pdf_detay_btn"), yatay: false, altSol: "Tahsilat Raporu — Detaylı Döküm", uret: (c) => tahsilatDetayPdf(c, liste) } }));
+}
+
+// Masaüstündeki Tahsilat Raporu > İndirim Analizi sekmesi: Göster + Ara süzgeci, özet, her öğrenci için tahsil edilen / dönemlik ücret / normal (liste) fiyat / indirim.
+// Normal fiyat düzenlenebilir ve masaüstündeki gibi kendiliğinden kaydedilir (öğrenci kaydında liste_ucreti); PDF ekrandaki güncel liste ve değerlerden üretilir.
+const KAYIP_GOSTER = [["hepsi", mb("tah_goster_hepsi")], ["tam", "Tam Ödeyenler"], ["kismi", "Kısmi Ödeyenler"], ["bekliyor", mb("tah_goster_bekliyor")]];
+const KAYIP_DURUM = { tam: "odendi", kismi: "kismi", bekliyor: "bekliyor" };
+
+async function kayipEkrani() {
+  let ham = await okulHam();
+  const yaz = veri.yazabilir("okul");
+  const ozet = h("div", { class: "kart" }), sonuc = h("div", { class: "form" });
+  let gorunen = [];
+  const suz = () => indirimSatirlari(ham, (k) => (durum.kayipGoster === "hepsi" || k.durum === KAYIP_DURUM[durum.kayipGoster]) && (!durum.kayipArama || aramaEslesir(k.arama, durum.kayipArama)));
+  const bilgi = (e, d, ton = "") => h("div", { class: "bilgi" }, h("span", { class: "bilgi-etiket" }, e), h("span", { class: "bilgi-deger " + ton }, d));
+
+  const ozetGuncelle = () => {
+    const o = indirimOzeti(gorunen);
+    ozet.replaceChildren(bilgi(mb("kayip_ozet_indirimli"), `${o.indirimli} / ${o.toplam} ${mb("kayip_ozet_ogrenci")}`), bilgi(mb("kayip_ozet_toplam_kayip"), paraKesin(o.kayip), "kirmizi"),
+      bilgi(mb("kayip_ozet_normal"), paraKesin(o.normal)), bilgi(mb("kayip_ozet_donemlik"), paraKesin(o.donemlik)), bilgi(mb("kayip_ozet_anlasilan"), paraKesin(o.tahsil)));
+  };
+
+  function satirKarti(x, sno) {
+    const kayip = h("span", { class: "bilgi-deger" });
+    const girdi = h("input", { class: "girdi", type: "text", inputmode: "decimal", value: sayiYaz(x.normal), "aria-label": `${x.ad} ${mb("kayip_col_normal")}`, readonly: !yaz });
+    const goster = () => { kayip.textContent = paraKesin(x.kayip); kayip.className = "bilgi-deger" + (x.kayip > 0.01 ? " kirmizi" : ""); girdi.value = sayiYaz(x.normal); };
+    girdi.addEventListener("change", async () => {
+      const yeni = sayi(girdi.value);
+      girdi.disabled = true;
+      try {
+        await veri.kayitKaydet("okul_ogrenciler", x.id, (v) => ({ ...v, liste_ucreti: yeni, _ts: Date.now() / 1000 }), { bildirimsiz: true });
+        const r = ham.find((k) => k.id === x.id);
+        if (r) r.liste_ucreti = yeni;
+        x.girilen = yeni; x.normal = yeni > 0 ? yeni : x.donemlik; x.kayip = Math.max(0, x.normal - x.donemlik);
+        toast(mb("kayip_oto_kaydedildi"), "basari");
+      } catch (e) { toast(e.message, "hata"); }
+      finally { girdi.disabled = false; goster(); ozetGuncelle(); }
+    });
+    goster();
+    return kart(
+      h("div", { class: "kart-baslik" }, h("h3", {}, `${sno}. ${x.ad}`)),
+      h("p", { class: "soluk" }, [x.sinif, x.plaka].filter(Boolean).join(" · ")),
+      bilgi(mb("kayip_col_anlasilan"), paraKesin(x.tahsil)), bilgi(mb("kayip_col_donemlik"), paraKesin(x.donemlik)),
+      h("label", { class: "alan" }, h("span", {}, mb("kayip_col_normal")), girdi),
+      h("div", { class: "bilgi" }, h("span", { class: "bilgi-etiket" }, mb("kayip_col_kayip")), kayip));
+  }
+
+  function doldur() {
+    gorunen = suz();
+    ozetGuncelle();
+    const sno = new Map(gorunen.map((x, i) => [x, i + 1]));
+    sonuc.replaceChildren(gorunen.length ? sayfalamali(gorunen, (x) => satirKarti(x, sno.get(x))) : bosDurum("Bu filtreyle eşleşen öğrenci yok."));
+  }
+
+  durum.kayipGoster = KAYIP_GOSTER.some(([k]) => k === durum.kayipGoster) ? durum.kayipGoster : "hepsi";
+  const gosterKutusu = secimAlani(me("tah_goster_lbl"), KAYIP_GOSTER, durum.kayipGoster, (v) => { durum.kayipGoster = v; doldur(); });
+  const arama = aramaKutusu(durum.kayipArama || "", (v) => { durum.kayipArama = v; doldur(); }, mb("tah_arama_ph"));
+  const yenile = h("button", { class: "dugme ikincil", type: "button", onclick: async () => { veri.onbellekEskit(); ham = await okulHam(); doldur(); } }, mb("kayip_yenile_btn"));
+  doldur();
+  return [gosterKutusu.kok, arama,
+    h("div", { class: "cikti-grup" }, ciktiDugmeleri({ dosya: "indirim_analizi", pdf: { ad: mb("kayip_pdf_btn"), yatay: false, altSol: mb("kayip_pdf_baslik"), uret: async (c) => indirimPdf(c, gorunen) } }), yenile),
+    h("p", { class: "soluk" }, mb("kayip_aciklama")), ozet, sonuc];
 }
 
 // Masaüstündeki Okul sekmeleri: Öğrenciler, Servis Kullanmayanlar, Servisler, Tahsilat Raporu. Üstte masaüstündeki gibi seçili dönem ve dönem geçişi durur.
@@ -376,8 +436,16 @@ async function ogrencilerEkrani(tahsilat) {
   if (!tahsilat) return h("div", { class: "sayfa" }, yeni, ciktiDugmeleri({ dosya: "ogrenci_listesi", xlsx: { uret: async (c) => ogrenciListesiXlsx(c, await okulHam()) } }), arama,
     h("div", { class: "iki-sutun" }, sinifKutusu.kok, servisKutusu.kok), siraKutusu.kok, cipAlani, sonuc);
   const aktar = tahsilatCiktilari(liste);
-  return h("div", { class: "sayfa" }, ozet, yontemKartlari, aktar, h("p", { class: "ipucu" }, duz("tah_kpi_not_tekil")), arama,
-    h("div", { class: "iki-sutun" }, servisKutusu.kok, yontemKutusu.kok), cipAlani, sonuc);
+  const rapor = [ozet, yontemKartlari, aktar, h("p", { class: "ipucu" }, duz("tah_kpi_not_tekil")), arama,
+    h("div", { class: "iki-sutun" }, servisKutusu.kok, yontemKutusu.kok), cipAlani, sonuc];
+  // Masaüstündeki iç sekmeler: Tahsilat Raporu | İndirim Analizi
+  const kok = h("div", { class: "sayfa" });
+  const ciz = async () => {
+    const icerik = durum.tahSekme === "kayip" ? await kayipEkrani() : rapor;
+    kok.replaceChildren(segment([["rapor", mb("tah_ic_rapor")], ["kayip", mb("tah_ic_kayip")]], durum.tahSekme === "kayip" ? "kayip" : "rapor", (k) => { durum.tahSekme = k; ciz(); }), ...icerik);
+  };
+  await ciz();
+  return kok;
 }
 
 function ogrenciSatiri(o, tahsilat = false) {

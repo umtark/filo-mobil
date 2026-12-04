@@ -2,6 +2,7 @@
 import { sayiTr, tl, gg, matris, genislikler, toplamla } from "./cikti_yardim.js";
 import { tarihCoz, sayi, ayAnahtari, ayEkle, ayAdi, bugun } from "./bicim.js";
 import { ogrenciKaydi, tahsilatSirasi } from "./hesap.js";
+import { baslik as mb } from "./metin.js";
 import { ayGunSayisi, gelmeyenGunler, servisAyGecerli, odenecekTutar } from "./puantaj.js";
 
 const YOK = "Dışa aktarılacak kayıt yok.";
@@ -242,33 +243,39 @@ export function tahsilatDetayPdf(ctx, liste) {
   b.paragraf(`Toplam Kalan Alacak: ${tl(toplamla(l, (o) => o.kalan))}`, { boyut: 11, kalin: true });
 }
 
-export function indirimPdf(ctx, ham) {
-  // Masaüstü "İndirim Analizi" ile aynı: tablo servis öğrencileri tahsilat sırasındadır; liste fiyatı girilmemişse dönemlik ücret sayılır (indirim yok);
-  // özet toplamları yalnızca indirimlilerin değil TÜM servis öğrencilerinin toplamıdır.
-  const tum = ham.filter((o) => !servisMi(o) && servisKullaniyor(o)).map((o) => {
-    const k = ogrenciKaydi(o), ucret = k.ucret, girilen = sayi(o.liste_ucreti), liste = girilen > 0 ? girilen : ucret;
-    return { k, ad: dolu(o.ad_soyad), sinif: dolu(o.sinif), liste, ucret, odenen: k.odenen, kayip: Math.max(0, liste - ucret) };
-  }).sort((a, c) => tahsilatSirasi(a.k, c.k));
-  if (!tum.length) throw new Error(YOK);
-  const satirlar = tum.filter((x) => x.kayip > 0.01);
-  const b = ctx.belge, tKayip = toplamla(tum, (x) => x.kayip);
-  ctx.ust("İndirim Analizi", { donem: false });
-  b.baslik("İndirim Yapılan Öğrenciler", 13);
+// Masaüstü "İndirim Analizi" tablosunun aynısı: servis kullanan öğrenciler tahsilat sırasında; liste fiyatı girilmemişse dönemlik ücret sayılır (indirim yok);
+// indirim = max(0, liste - dönemlik). uygun(kayit): ekrandaki Göster/Ara süzgeci (ogrenciKaydi çıktısı).
+export function indirimSatirlari(ham, uygun = () => true) {
+  return ham.filter((o) => !servisMi(o) && servisKullaniyor(o)).map((o) => {
+    const k = ogrenciKaydi(o), girilen = sayi(o.liste_ucreti), normal = girilen > 0 ? girilen : k.ucret;
+    return { id: o.id, k, ad: dolu(o.ad_soyad), sinif: dolu(o.sinif), plaka: k.plaka, tahsil: k.odenen, donemlik: k.ucret, normal, girilen, kayip: Math.max(0, normal - k.ucret) };
+  }).filter((x) => uygun(x.k)).sort((a, c) => tahsilatSirasi(a.k, c.k));
+}
+
+export function indirimOzeti(satirlar) {
+  return { indirimli: satirlar.filter((x) => x.kayip > 0.01).length, toplam: satirlar.length, kayip: toplamla(satirlar, (x) => x.kayip), normal: toplamla(satirlar, (x) => x.normal),
+    donemlik: toplamla(satirlar, (x) => x.donemlik), tahsil: toplamla(satirlar, (x) => x.tahsil) };
+}
+
+export function indirimPdf(ctx, tum) {
+  if (!tum.length) throw new Error(mb("kayip_pdf_bos"));
+  const satirlar = tum.filter((x) => x.kayip > 0.01), o = indirimOzeti(tum), b = ctx.belge;
+  ctx.ust(mb("kayip_pdf_baslik"), { donem: false });
+  b.baslik(mb("kayip_pdf_liste_baslik"), 13);
   if (satirlar.length) {
     b.tablo({
       boyut: 9.5, baslikArka: "#334155", zebra: ["#ffffff", "#f1f5f9"],
-      sutunlar: [{ b: "S.No", g: 15 }, { b: "Adı Soyadı", g: 85, hiza: "sol" }, { b: "Sınıf", g: 35 }, { b: "İndirim Tutarı (₺)", g: 45, hiza: "sag" }],
+      sutunlar: [{ b: mb("kayip_col_sno"), g: 15 }, { b: mb("kayip_col_ad"), g: 85, hiza: "sol" }, { b: mb("kayip_col_sinif"), g: 35 }, { b: mb("kayip_col_kayip"), g: 45, hiza: "sag" }],
       satirlar: satirlar.map((x, i) => [String(i + 1), x.ad, x.sinif, tl(x.kayip)]),
-      toplam: ["", "", "Toplam İndirim", tl(tKayip)],
+      toplam: ["", "", mb("kayip_ozet_toplam_kayip"), tl(o.kayip)],
     });
-  } else b.paragraf("İndirim yapılan öğrenci bulunmuyor.", { boyut: 10, renk: "#64748b" });
+  } else b.paragraf(mb("kayip_pdf_liste_bos"), { boyut: 10, renk: "#64748b" });
   b.ozet({
-    baslik: "Özet", sagBaslik: "Değer", baslikArka: "#334155", genislikMm: 180,
-    satirlar: [["İndirim yapılan", `${satirlar.length} / ${tum.length}`], ["Liste Fiyatı Toplamı", tl(toplamla(tum, (x) => x.liste))], ["Dönemlik Ücret Toplamı", tl(toplamla(tum, (x) => x.ucret))],
-      ["Tahsilat Toplamı", tl(toplamla(tum, (x) => x.odenen))], [{ m: "Toplam İndirim", kalin: true }, { m: tl(tKayip), kalin: true, renk: "#b91c1c" }]],
+    baslik: mb("kayip_pdf_ozet_metrik"), sagBaslik: mb("kayip_pdf_ozet_deger"), baslikArka: "#334155", genislikMm: 180,
+    satirlar: [[mb("kayip_ozet_indirimli"), `${o.indirimli} / ${o.toplam}`], [mb("kayip_ozet_normal"), tl(o.normal)], [mb("kayip_ozet_donemlik"), tl(o.donemlik)],
+      [mb("kayip_ozet_anlasilan"), tl(o.tahsil)], [{ m: mb("kayip_ozet_toplam_kayip"), kalin: true }, { m: tl(o.kayip), kalin: true, renk: "#b91c1c" }]],
   });
 }
-
 export function tahsilatXlsx(ctx, liste) {
   const l = tahsilatListesi(liste);
   const m = matris();
