@@ -17,6 +17,8 @@ import { kalanYaz, belgeTonu } from "./filo.js";
 
 export const durum = { arama: "", filtre: "hepsi", yontem: "", kullanmayan: "", servis: "", puantajAy: null, puantaj: "" };
 
+// Ücreti girilmemiş ve hiç ödemesi olmayan öğrenci (kırmızı; kısmi ödeyen kehribar).
+const ODEME_YOK = "Ödeme bekleniyor";
 const TON = { bekliyor: "kirmizi", kismi: "kehribar", odendi: "yesil" };
 const YONTEM = { nakit: mb("tah_yontem_nakit"), iban: mb("tah_yontem_iban"), kart: mb("tah_yontem_kart") };
 // Masaüstündeki tahsilat kartları: aynı ad, aynı Lottie ikonu, dokununca o yöntemle ödeyenleri süzer (tekrar dokununca kalkar).
@@ -452,8 +454,8 @@ function ogrenciSatiri(o, tahsilat = false) {
   const ucretYok = o.ucret <= 0;
   const sonOdeme = tahsilat && o.sonOdeme > 0 ? `${me("tah_col_son_odeme")}: ${tarihYaz(new Date(o.sonOdeme))}` : "";
   return satir({
-    baslik: o.ad, alt: [o.sinif, o.plaka, sonOdeme].filter(Boolean).join(" · "), ton: ucretYok ? "" : TON[o.durum],
-    sag: ucretYok ? "Ücret yok" : o.durum === "odendi" ? mb("okul_odendi") : para(o.kalan), sagAlt: ucretYok ? (o.odenen ? `${para(o.odenen)} ödendi` : "") : `${para(o.odenen)} / ${para(o.ucret)}`,
+    baslik: o.ad, alt: [o.sinif, o.plaka, sonOdeme].filter(Boolean).join(" · "), ton: ucretYok && o.odenen ? "" : TON[o.durum],
+    sag: ucretYok ? (o.odenen ? mb("okul_odendi") : ODEME_YOK) : o.durum === "odendi" ? mb("okul_odendi") : para(o.kalan), sagAlt: ucretYok ? (o.odenen ? `${para(o.odenen)} ödendi` : "") : `${para(o.odenen)} / ${para(o.ucret)}`,
     onclick: () => ogrenciAc(o.id, o.ad), kayit: `okul_ogrenciler/${o.id}`,
   });
 }
@@ -502,7 +504,7 @@ function detay(o, oncekiBorclar = [], r = {}) {
     kart(
       h("p", { class: "soluk" }, [o.sinif, o.plaka].filter(Boolean).join(" · ")),
       h("p", { class: "kart-etiket" }, ucretYok || o.durum === "odendi" ? mb("okul_odeme_durum") : me("okul_kalan_lbl")),
-      h("p", { class: "buyuk-sayi " + (ucretYok ? "" : TON[o.durum]) }, ucretYok ? "Ücret girilmemiş" : o.durum === "odendi" ? mb("okul_odendi") : para(o.kalan)),
+      h("p", { class: "buyuk-sayi " + (ucretYok && o.odenen ? "" : TON[o.durum]) }, ucretYok ? (o.odenen ? mb("okul_odendi") : ODEME_YOK) : o.durum === "odendi" ? mb("okul_odendi") : para(o.kalan)),
       !ucretYok && h("div", { class: "havuz-ortala" }, havuz(o.odenen / o.ucret, { boyut: 144 })),
       h("div", { class: "bilgi-grid" }, bilgiSatiri(mb("tah_col_donem"), para(o.ucret)), bilgiSatiri(mb("tah_col_odenen"), para(o.odenen))),
       yazabilir && h("button", { class: "dugme ekle genis", onclick: () => odemePaneli(o) }, ikon("arti", 18), "Ödeme ekle")),
