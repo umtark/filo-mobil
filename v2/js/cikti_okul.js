@@ -243,22 +243,29 @@ export function tahsilatDetayPdf(ctx, liste) {
 }
 
 export function indirimPdf(ctx, ham) {
-  const l = ham.filter((o) => !servisMi(o) && servisKullaniyor(o));
-  const satirlar = l.map((o) => ({ ad: dolu(o.ad_soyad), sinif: dolu(o.sinif), liste: sayi(o.liste_ucreti), ucret: sayi(o.aylik_odeme), odenen: ogrenciKaydi(o).odenen }))
-    .map((x) => ({ ...x, kayip: Math.max(0, x.liste - x.ucret) })).filter((x) => x.kayip > 0.005).sort((a, c) => sirala(a.ad, c.ad));
-  if (!satirlar.length) throw new Error("İndirim yapılan öğrenci yok.");
-  const b = ctx.belge, tKayip = toplamla(satirlar, (x) => x.kayip);
-  ctx.ust("İndirim Analizi", { donem: false, firma: false });
-  b.tablo({
-    boyut: 9, baslikArka: "#334155", zebra: ["#ffffff", "#f8fafc"],
-    sutunlar: [{ b: "S.No", g: 15 }, { b: "Adı Soyadı", g: 85, hiza: "sol" }, { b: "Sınıf", g: 35 }, { b: "İndirim Tutarı", g: 45, hiza: "sag" }],
-    satirlar: satirlar.map((x, i) => [String(i + 1), x.ad, x.sinif, tl(x.kayip)]),
-    toplam: ["", "Toplam İndirim", "", tl(tKayip)],
-  });
+  // Masaüstü "İndirim Analizi" ile aynı: tablo servis öğrencileri tahsilat sırasındadır; liste fiyatı girilmemişse dönemlik ücret sayılır (indirim yok);
+  // özet toplamları yalnızca indirimlilerin değil TÜM servis öğrencilerinin toplamıdır.
+  const tum = ham.filter((o) => !servisMi(o) && servisKullaniyor(o)).map((o) => {
+    const k = ogrenciKaydi(o), ucret = k.ucret, girilen = sayi(o.liste_ucreti), liste = girilen > 0 ? girilen : ucret;
+    return { k, ad: dolu(o.ad_soyad), sinif: dolu(o.sinif), liste, ucret, odenen: k.odenen, kayip: Math.max(0, liste - ucret) };
+  }).sort((a, c) => tahsilatSirasi(a.k, c.k));
+  if (!tum.length) throw new Error(YOK);
+  const satirlar = tum.filter((x) => x.kayip > 0.01);
+  const b = ctx.belge, tKayip = toplamla(tum, (x) => x.kayip);
+  ctx.ust("İndirim Analizi", { donem: false });
+  b.baslik("İndirim Yapılan Öğrenciler", 13);
+  if (satirlar.length) {
+    b.tablo({
+      boyut: 9.5, baslikArka: "#334155", zebra: ["#ffffff", "#f1f5f9"],
+      sutunlar: [{ b: "S.No", g: 15 }, { b: "Adı Soyadı", g: 85, hiza: "sol" }, { b: "Sınıf", g: 35 }, { b: "İndirim Tutarı (₺)", g: 45, hiza: "sag" }],
+      satirlar: satirlar.map((x, i) => [String(i + 1), x.ad, x.sinif, tl(x.kayip)]),
+      toplam: ["", "", "Toplam İndirim", tl(tKayip)],
+    });
+  } else b.paragraf("İndirim yapılan öğrenci bulunmuyor.", { boyut: 10, renk: "#64748b" });
   b.ozet({
-    baslik: `İndirim yapılan ${satirlar.length} öğrenci`, sagBaslik: "Tutar", baslikArka: "#334155", genislikMm: 110,
-    satirlar: [["Liste Fiyatı Toplamı", tl(toplamla(satirlar, (x) => x.liste))], ["Dönemlik Ücret Toplamı", tl(toplamla(satirlar, (x) => x.ucret))], ["Tahsilat Toplamı", tl(toplamla(satirlar, (x) => x.odenen))],
-      [{ m: "Toplam İndirim", kalin: true }, { m: tl(tKayip), kalin: true, renk: "#b91c1c" }]],
+    baslik: "Özet", sagBaslik: "Değer", baslikArka: "#334155", genislikMm: 180,
+    satirlar: [["İndirim yapılan", `${satirlar.length} / ${tum.length}`], ["Liste Fiyatı Toplamı", tl(toplamla(tum, (x) => x.liste))], ["Dönemlik Ücret Toplamı", tl(toplamla(tum, (x) => x.ucret))],
+      ["Tahsilat Toplamı", tl(toplamla(tum, (x) => x.odenen))], [{ m: "Toplam İndirim", kalin: true }, { m: tl(tKayip), kalin: true, renk: "#b91c1c" }]],
   });
 }
 
