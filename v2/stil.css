@@ -261,6 +261,26 @@ body.detay-acik { overflow: hidden; }
 .kiralik-gun .kg-no { font-size: 11px; color: var(--soluk); line-height: 1.1; }
 .kiralik-gun .kg-deger { font-size: 20px; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .kiralik-gun:disabled { opacity: 1; cursor: default; }
+.kiralik-tablo-baslik { background: #92d050; color: #111; text-align: center; font-weight: 800; font-size: 16px; padding: 8px; border-radius: 8px 8px 0 0; margin-bottom: 8px; }
+.kiralik-tablo-kap { overflow: auto; max-height: 70vh; -webkit-overflow-scrolling: touch; border: 1px solid var(--cizgi); border-radius: 10px; }
+.kiralik-tablo { border-collapse: separate; border-spacing: 0; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kiralik-tablo th, .kiralik-tablo td { padding: 4px 6px; border-bottom: 1px solid var(--cizgi); border-right: 1px solid var(--cizgi); text-align: center; background: var(--yuzey); }
+.kiralik-tablo thead th { position: sticky; top: 0; z-index: 2; background: var(--yuzey2); font-size: 12px; }
+.kiralik-tablo th.kt-ad { position: sticky; left: 0; z-index: 3; min-width: 150px; max-width: 170px; white-space: normal; text-align: left; background: var(--yuzey2); }
+.kiralik-tablo tbody th.kt-ad { z-index: 1; font-size: 12px; line-height: 1.25; }
+.kiralik-tablo .kt-gun { min-width: 32px; padding: 0; }
+.kiralik-tablo th.kt-gun { display: table-cell; }
+.kiralik-tablo th.kt-gun small { display: block; font-weight: 400; color: var(--soluk); font-size: 10px; }
+.kiralik-tablo .hafta-sonu { background: color-mix(in srgb, #fbbf24 28%, var(--yuzey2)); }
+.kiralik-tablo .kt-hucre { width: 100%; min-width: 32px; min-height: 36px; border: 0; background: transparent; color: var(--soluk); font: inherit; }
+.kiralik-tablo .kt-hucre.dolu { color: var(--yazi); font-weight: 700; }
+.kiralik-tablo .kt-hucre:disabled { opacity: 1; }
+.kiralik-tablo .kt-sefer { background: color-mix(in srgb, #93c5fd 30%, var(--yuzey)); font-weight: 700; min-width: 56px; }
+.kiralik-tablo .kt-tutar { background: color-mix(in srgb, #fb923c 30%, var(--yuzey)); font-weight: 700; text-align: right; min-width: 110px; }
+.kiralik-tablo .kt-fiyat { min-width: 130px; font-size: 12px; }
+.kiralik-tablo tfoot th, .kiralik-tablo tfoot td { position: sticky; bottom: 0; background: #dc2626; color: #fff; font-weight: 800; }
+.kiralik-tablo tfoot th.kt-ad { z-index: 3; background: #dc2626; }
+.kiralik-tablo tfoot .kt-sefer, .kiralik-tablo tfoot .kt-tutar { background: #dc2626; color: #fff; }
 
 /* ── Form ve panel ── */
 .form { display: flex; flex-direction: column; gap: 14px; }

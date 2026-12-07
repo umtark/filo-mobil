@@ -1,6 +1,6 @@
 // Kiralık Araçlar (masaüstündeki "Kiralık Araçlar" sayfasının aynısı): Gider (bizim ödediklerimiz) ve Gelir (bize ödenenler) puantajı, ay ay günlük sefer girişi,
 // fiyat / KDV / tevkifat ile ay tutarı, ödeme planı, PDF ve Excel. Hesap kuralları kiralik_hesap.js'dedir; kayıtlar masaüstüyle aynı tablolardadır.
-import { h, ikon, kart, satir, bosDurum, panelAc, detayAc, detayYenile, geri, kokuYenile, toast } from "../ui.js";
+import { h, ikon, kart, satir, bosDurum, panelAc, detayAc, detayYenile, geri, kokuYenile, toast, segment } from "../ui.js";
 import * as veri from "../veri.js";
 import { formAc, onayAc, ekleDugmesi, islemDugmeleri } from "../form.js";
 import { ciktiDugmeleri } from "../cikti.js";
@@ -9,7 +9,7 @@ import * as kh from "../kiralik_hesap.js";
 import { paraKesin, sayi, sayiYaz } from "../bicim.js";
 import { baslik as mb, etiket as me, duz, doldur } from "../metin.js";
 
-export const durum = { ay: kh.bugunAy(), firma: "" };
+export const durum = { ay: kh.bugunAy(), firma: "", gorunum: "tablo" };
 
 const BOYAMA = [0, 1, 2, 3, 4];
 let boyama = 1;   // gün hücresine dokununca yazılan sefer sayısı
@@ -134,12 +134,13 @@ export async function ciz(alt = "gider") {
     aySecici(),
     firmalar.length > 0 && secimAlani(mb("kiralik_firma").replace(/:$/, ""), [["", mb("kiralik_tum_firmalar")], ...firmalar.map((f) => [f, f])], durum.firma, (v) => { durum.firma = v; kokuYenile(); }),
     ozet,
+    segment([["tablo", "Tablo"], ["liste", "Liste"]], durum.gorunum, (k) => { durum.gorunum = k; kokuYenile(); }),
     yaz && ekleDugmesi(duz("kiralik_btn_ekle"), () => aracFormu(null, yon, araclar)),
     h("div", { class: "cikti-grup" },
       ciktiDugmeleri({ dosya: `kiralik_${yon}_${durum.ay}`, pdf: { ad: duz("kiralik_btn_pdf"), yatay: true, altSol: mb("kiralik_pdf_baslik"), uret: (c) => kiralikPdf(c, { ay: durum.ay, yon, satirlar }) } }),
       ciktiDugmeleri({ dosya: `kiralik_${yon}_${durum.ay}`, xlsx: { ad: duz("kiralik_btn_xlsx"), uret: (c) => kiralikXlsx(c, { ay: durum.ay, yon, satirlar }) } }),
       h("button", { class: "dugme ikincil kucuk", type: "button", onclick: () => planPaneli(yon, araclar, indeks) }, ikon("takvim", 18), duz(yon === "gider" ? "kiralik_plan_gider" : "kiralik_plan_gelir"))),
-    kayitlar);
+    durum.gorunum === "liste" || !satirlar.length ? kayitlar : puantajTablosu(satirlar, indeks, yon, yaz));
 }
 
 // ── Ödeme / tahsilat planı ──────────────────────────────────────────────────
@@ -166,6 +167,80 @@ function planPaneli(yon, araclar, indeks) {
 }
 
 // ── Araç detayı: günlük puantaj ─────────────────────────────────────────────
+// Günlere dokununca yazılacak sefer sayısını seçtiren çipler (detay ve tablo görünümü ortak kullanır).
+function boyamaSecici() {
+  const secenekler = h("div", { class: "cipler cipler-sar", role: "group", "aria-label": mb("kiralik_gunluk_sefer").replace(/:$/, "") });
+  const secenekCiz = () => {
+    const ozel = !BOYAMA.includes(boyama);
+    secenekler.replaceChildren(...BOYAMA.map((d) => h("button", { class: "cip" + (d === boyama ? " secili" : ""), type: "button", "aria-pressed": String(d === boyama), onclick: () => { boyama = d; secenekCiz(); } }, String(d))),
+      h("button", { class: "cip" + (ozel ? " secili" : ""), type: "button", "aria-pressed": String(ozel), onclick: ozelSefer }, ozel ? sayiYaz(boyama) : "Diğer…"));
+  };
+  function ozelSefer() {
+    const g = h("input", { class: "girdi", type: "text", inputmode: "decimal", "aria-label": mb("kiralik_sefer_sayisi"), value: BOYAMA.includes(boyama) ? "" : sayiYaz(boyama) });
+    const panel = panelAc(mb("kiralik_sefer_sayisi"), h("form", { class: "form", onsubmit: (e) => { e.preventDefault(); boyama = Math.max(0, sayi(g.value)); panel.kapat(); secenekCiz(); } },
+      h("label", { class: "alan" }, h("span", {}, mb("kiralik_gunluk_sefer")), g), h("button", { class: "dugme birincil genis", type: "submit" }, "Tamam")));
+  }
+  secenekCiz();
+  return secenekler;
+}
+
+// ── Aylık puantaj tablosu (masaüstü / Excel düzeni): satır = araç, sütun = gün; boş şema her ay araçlardan kurulur ──
+let tabloKaydirma = 0;   // yazım sonrası ekran yeniden çizilse de tablo kaldığı yerde dursun
+
+function puantajTablosu(satirlar, indeks, yon, yaz) {
+  const ay = durum.ay, n = kh.gunSayisi(ay);
+  const toplamAd = kh.buyuk(yon === "gider" ? me("kiralik_ozet_odenecek") : me("kiralik_ozet_tahsilat"));
+  const satirRefleri = [];
+  const toplamSefer = h("td", { class: "kt-sefer" }), toplamTutar = h("td", { class: "kt-tutar", colspan: "2" });
+  const toplamlariYaz = () => {
+    const o = kh.ozet(satirRefleri.map((r) => kh.satir(r.arac, indeks, ay)));
+    toplamSefer.textContent = sayiYaz(o.sefer);
+    toplamTutar.textContent = paraKesin(o.tutar);
+  };
+  const satirYaz = (r) => {
+    const s = kh.satir(r.arac, indeks, ay);
+    for (const [g, dugme] of r.gunler) { const v = Number(s.gunler[String(g)] || 0); dugme.textContent = sayiYaz(v); dugme.classList.toggle("dolu", v > 0); dugme.setAttribute("aria-label", `${r.arac.ad}, ${g} ${kh.ayAdi(ay)}: ${sayiYaz(v)} sefer`); }
+    r.sefer.textContent = sayiYaz(s.sefer);
+    r.fiyat.textContent = kh.fiyatEtiketi(s.fiyat, s.kdv_orani, s.tevkifat);
+    r.tutar.textContent = paraKesin(s.tutar);
+  };
+  const gunYaz = (r, g) => {
+    const mevcut = Number(kh.satir(r.arac, indeks, ay).gunler[String(g)] || 0), deger = mevcut === boyama ? 0 : boyama;
+    const p = kh.puantajHazirla(r.arac, indeks, ay);
+    if (deger > 0) p.gunler[String(g)] = deger; else delete p.gunler[String(g)];
+    (indeks[r.arac.id] ||= {})[ay] = p;
+    planla(r.arac, ay, indeks, (b) => b.gunler.set(String(g), deger));
+    satirYaz(r);
+    toplamlariYaz();
+  };
+
+  const baslikSatiri = h("tr", {}, h("th", { class: "kt-ad" }, me("kiralik_col_arac")), h("th", {}, mb("kiralik_plaka_kisa") || "Plaka"),
+    Array.from({ length: n }, (_, i) => h("th", { class: "kt-gun" + (kh.haftaSonuMu(ay, i + 1) ? " hafta-sonu" : "") }, h("span", {}, String(i + 1)), h("small", {}, kh.GUNLER[kh.haftaGunu(ay, i + 1)]))),
+    h("th", { class: "kt-sefer" }, me("kiralik_col_sefer")), h("th", {}, me("kiralik_col_fiyat")), h("th", { class: "kt-tutar" }, yon === "gider" ? me("kiralik_col_tutar_gider") : me("kiralik_col_tutar")));
+
+  const govde = satirlar.map((s) => {
+    const r = { arac: s.arac, gunler: new Map(), sefer: h("td", { class: "kt-sefer" }), fiyat: h("td", { class: "kt-fiyat" }), tutar: h("td", { class: "kt-tutar" }) };
+    satirRefleri.push(r);
+    const tr = h("tr", {}, h("th", { class: "kt-ad", scope: "row" }, s.arac.ad + (s.arac.aktif === false ? " (pasif)" : "")), h("td", { class: "kt-plaka" }, s.arac.plaka || "-"),
+      Array.from({ length: n }, (_, i) => {
+        const g = i + 1, dugme = h("button", { class: "kt-hucre", type: "button", disabled: !yaz, onclick: () => gunYaz(r, g) }, "0");
+        r.gunler.set(g, dugme);
+        return h("td", { class: "kt-gun" + (kh.haftaSonuMu(ay, g) ? " hafta-sonu" : "") }, dugme);
+      }), r.sefer, r.fiyat, r.tutar);
+    satirYaz(r);
+    return tr;
+  });
+  toplamlariYaz();
+
+  const tablo = h("table", { class: "kiralik-tablo" },
+    h("thead", {}, baslikSatiri), h("tbody", {}, govde),
+    h("tfoot", {}, h("tr", {}, h("th", { class: "kt-ad", colspan: "2" }, toplamAd), h("td", { colspan: String(n) }), toplamSefer, toplamTutar)));
+  const kap = h("div", { class: "kiralik-tablo-kap", role: "region", tabindex: "0", "aria-label": `${kh.ayAdi(ay)} puantaj tablosu`, onscroll: () => { tabloKaydirma = kap.scrollLeft; } }, tablo);
+  requestAnimationFrame(() => { kap.scrollLeft = tabloKaydirma; });
+  return kart(h("div", { class: "kiralik-tablo-baslik" }, `${kh.buyuk(kh.ayAdi(ay))} PUANTAJ`),
+    yaz && h("p", { class: "ipucu" }, "Önce sefer sayısını seçin, sonra gün hücrelerine dokunun. Aynı hücreye tekrar dokunmak sıfırlar."), yaz && boyamaSecici(), kap);
+}
+
 async function detay(aracId) {
   const { araclar, indeks } = await yukle();
   const arac = araclar.find((a) => a.id === aracId);
@@ -212,19 +287,7 @@ async function detay(aracId) {
   }
   const doldur_ = (sadeceIsGunu) => { for (let g = 1; g <= n; g++) if (!(sadeceIsGunu && kh.haftaSonuMu(ay, g))) gunYaz(g, boyama); toplamlar(); };
 
-  const secenekler = h("div", { class: "cipler cipler-sar", role: "group", "aria-label": mb("kiralik_gunluk_sefer").replace(/:$/, "") });
-  const secenekCiz = () => {
-    const ozel = !BOYAMA.includes(boyama);
-    secenekler.replaceChildren(...BOYAMA.map((d) => h("button", { class: "cip" + (d === boyama ? " secili" : ""), type: "button", "aria-pressed": String(d === boyama), onclick: () => { boyama = d; secenekCiz(); } }, String(d))),
-      h("button", { class: "cip" + (ozel ? " secili" : ""), type: "button", "aria-pressed": String(ozel), onclick: ozelSefer }, ozel ? sayiYaz(boyama) : "Diğer…"));
-  };
-  function ozelSefer() {
-    const g = h("input", { class: "girdi", type: "text", inputmode: "decimal", "aria-label": mb("kiralik_sefer_sayisi"), value: BOYAMA.includes(boyama) ? "" : sayiYaz(boyama) });
-    const panel = panelAc(mb("kiralik_sefer_sayisi"), h("form", { class: "form", onsubmit: (e) => { e.preventDefault(); boyama = Math.max(0, sayi(g.value)); panel.kapat(); secenekCiz(); } },
-      h("label", { class: "alan" }, h("span", {}, mb("kiralik_gunluk_sefer")), g), h("button", { class: "dugme birincil genis", type: "submit" }, "Tamam")));
-  }
-  secenekCiz();
-
+  const secenekler = boyamaSecici();
   // Bu ayın değerleri: fiyat değişimi geçmiş ayları etkilemez
   const alan = (etiket, girdi) => h("label", { class: "alan" }, h("span", {}, etiket), girdi);
   const para = (v) => h("input", { class: "girdi", type: "text", inputmode: "decimal", autocomplete: "off", value: v ? String(v).replace(".", ",") : "" });
