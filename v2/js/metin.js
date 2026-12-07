@@ -277,6 +277,7 @@ const METIN = {
   "dash_chart_no_data": "Grafik için veri bulunamadı.",
   "dash_period_this_month": "Bu Ay",
   "dash_period_last_month": "Geçen Ay",
+  "dash_period_last_3": "Son 3 Ay",
   "dash_period_last_6": "Son 6 Ay",
   "dash_period_last_12": "Son 12 Ay",
   "dash_period_this_year": "Bu Yıl",

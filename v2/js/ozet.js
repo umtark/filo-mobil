@@ -3,7 +3,7 @@ import { ayAnahtari, ayEkle, bugun, para } from "./bicim.js";
 import { firmaAyniMi } from "./firma_suz.js";
 import { baslik } from "./metin.js";
 
-export const DONEMLER = [["this_month", "dash_period_this_month"], ["last_month", "dash_period_last_month"], ["6m", "dash_period_last_6"], ["12m", "dash_period_last_12"], ["ytd", "dash_period_this_year"], ["all", "dash_period_all"]];
+export const DONEMLER = [["this_month", "dash_period_this_month"], ["last_month", "dash_period_last_month"], ["3m", "dash_period_last_3"], ["6m", "dash_period_last_6"], ["12m", "dash_period_last_12"], ["ytd", "dash_period_this_year"], ["all", "dash_period_all"]];
 export const VARSAYILAN_DONEM = "12m";
 
 export const ayEtiketi = (ay) => `${baslik(`mon_${ay.slice(5, 7)}`)} ${ay.slice(2, 4)}`;
@@ -15,6 +15,7 @@ export function donemAraligi(secim, aylik, simdi = bugun()) {
   switch (secim) {
     case "this_month": return [bu, bu];
     case "last_month": return [ayEkle(bu, -1), ayEkle(bu, -1)];
+    case "3m": return [ayEkle(bu, -2), bu];
     case "6m": return [ayEkle(bu, -5), bu];
     case "ytd": return [`${bu.slice(0, 4)}-01`, bu];
     case "all": return anahtarlar.length ? [anahtarlar[0], anahtarlar[anahtarlar.length - 1]] : [bu, bu];
@@ -52,7 +53,7 @@ export function kpiOzeti(secim, aylik, simdi = bugun()) {
 }
 
 // Önceki dönemle kıyas: seçili dönemin hemen öncesindeki aynı uzunlukta dönem (bu yıl seçiliyse geçen yılın aynı ayları). Önceki dönemde veri yoksa ya da "tümü" seçiliyse null.
-const KIYAS_ETIKET = { last_month: "Bir önceki aya göre", "6m": "Önceki 6 aya göre", "12m": "Önceki 12 aya göre", ytd: "Geçen yılın aynı dönemine göre" };
+const KIYAS_ETIKET = { last_month: "Bir önceki aya göre", "3m": "Önceki 3 aya göre", "6m": "Önceki 6 aya göre", "12m": "Önceki 12 aya göre", ytd: "Geçen yılın aynı dönemine göre" };
 const yuzdeFark = (yeni, eski) => (Math.abs(eski) < 0.005 ? null : ((yeni - eski) / Math.abs(eski)) * 100);
 function oncekiDonemKiyasi(secim, aylik, [ilk, son], gelir, gider) {
   if (secim === "all" || secim === "this_month") return null;   // süren ay eksiktir: tam bir önceki ayla kıyaslamak yanıltır
