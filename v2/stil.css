@@ -579,6 +579,8 @@ button, a, [role="button"], input, select { touch-action: manipulation; }
 .dagilim-satir small { min-width: 52px; text-align: end; font-size: 13px; color: var(--soluk); font-variant-numeric: tabular-nums; }
 .dagilim-cubuk i:is(.k-fatura, .k-akaryakit, .k-esnaf, .k-servis), .dagilim-satir:is(.k-fatura, .k-akaryakit, .k-esnaf, .k-servis) i { background: var(--gk); }
 .k-fatura { --gk: var(--gk-fatura); } .k-akaryakit { --gk: var(--gk-akaryakit); } .k-esnaf { --gk: var(--gk-esnaf); } .k-servis { --gk: var(--gk-servis); }
+.dagilim-cubuk i:is(.k-gfatura, .k-gokul), .dagilim-satir:is(.k-gfatura, .k-gokul) i { background: var(--gk); }
+.k-gfatura { --gk: var(--gk-fatura); } .k-gokul { --gk: var(--gk-servis); }
 .ozet-ek.rozet { padding: 1px 8px; border-radius: 999px; background: var(--yuzey2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ozet-ek.rozet.iyi { color: var(--yesil); }
 .ozet-ek.rozet.kotu { color: var(--kirmizi); }

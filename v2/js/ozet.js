@@ -73,6 +73,14 @@ export function giderKirilimi(kirilim, aylar) {
   return GIDER_KAYNAKLARI.map(([anahtar, ad]) => ({ anahtar, ad, tutar: t[anahtar] })).filter((x) => x.tutar > 0).sort((a, b) => b.tutar - a.tutar);
 }
 
+// Gelirin kaynağına göre dağılımı: giden faturalar ve faturasız (nakit/IBAN) okul tahsilatı. Anahtarlar gelir renkleri için "g" önekli.
+export const GELIR_KAYNAKLARI = [["gfatura", "Giden faturalar"], ["gokul", "Okul tahsilatı (nakit/IBAN)"]];
+export function gelirKirilimi(kirilim, aylar) {
+  const t = { gfatura: 0, gokul: 0 };
+  for (const ay of aylar) { const k = kirilim.get(ay); if (k) { t.gfatura += k.fatura; t.gokul += k.okul; } }
+  return GELIR_KAYNAKLARI.map(([anahtar, ad]) => ({ anahtar, ad, tutar: t[anahtar] })).filter((x) => x.tutar > 0).sort((a, b) => b.tutar - a.tutar);
+}
+
 // Python str.title(): her harf grubunun ilk harfi büyük, kalanı küçük.
 const baslikYaz = (s) => String(s).toLocaleLowerCase("tr").replace(/(^|[^\p{L}])(\p{L})/gu, (_, once, harf) => once + harf.toLocaleUpperCase("tr"));
 

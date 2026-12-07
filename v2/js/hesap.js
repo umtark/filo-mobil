@@ -215,9 +215,10 @@ export const aylaraGore = (liste, anahtar = (r) => r.tarih) => {
 // ── Ana sayfa özeti ─────────────────────────────────────────────────────────
 // Giden fatura gelir; gelen fatura, akaryakıt alımı (istasyona yapılan ödeme hariç), esnaf işlemleri ve servis ücretleri (Servis Puantajı) gider.
 // Kartla çekilen okul ödemelerine fatura kesilip Faturalar'da gelir olarak durduğu için kart ayrıca eklenmez; faturasız nakit ve IBAN tahsilatları okulGelir ile gelire eklenir.
-// aylik: ay -> {gelir, gider}; kirilim: ay -> giderin kaynağı {fatura, akaryakit, esnaf, servis} (toplamları gideri verir).
+// aylik: ay -> {gelir, gider}; kirilim: ay -> giderin kaynağı {fatura, akaryakit, esnaf, servis} (toplamları gideri verir);
+// gelirKirilim: ay -> gelirin kaynağı {fatura (giden faturalar), okul (nakit/IBAN tahsilat)} (toplamları geliri verir).
 export function aylikHesap(faturalar, akaryakit, esnaflar, servisGider = new Map(), okulGelir = new Map()) {
-  const aylik = new Map(), kirilim = new Map();
+  const aylik = new Map(), kirilim = new Map(), gelirKirilim = new Map();
   const ekle = (t, anahtar, tutar, kaynak) => {
     if (!t) return;
     const ay = ayAnahtari(t);
@@ -226,6 +227,9 @@ export function aylikHesap(faturalar, akaryakit, esnaflar, servisGider = new Map
     if (anahtar === "gider") {
       const q = kirilim.get(ay) || kirilim.set(ay, { fatura: 0, akaryakit: 0, esnaf: 0, servis: 0 }).get(ay);
       q[kaynak] += tutar;
+    } else {
+      const q = gelirKirilim.get(ay) || gelirKirilim.set(ay, { fatura: 0, okul: 0 }).get(ay);
+      q[kaynak] += tutar;
     }
   };
   for (const f of faturalar) ekle(f.tarih, faturaGelirMi(f) ? "gelir" : "gider", faturaIsaret(f) * f.toplam, "fatura");
@@ -233,7 +237,7 @@ export function aylikHesap(faturalar, akaryakit, esnaflar, servisGider = new Map
   for (const e of esnaflar) for (const i of e.islemler) if (!i.odeme) ekle(i.tarih, "gider", i.toplam, "esnaf");
   for (const [ay, tutar] of servisGider) ekle(new Date(Number(ay.slice(0, 4)), Number(ay.slice(5, 7)) - 1, 1), "gider", tutar, "servis");
   for (const [ay, tutar] of okulGelir) ekle(new Date(Number(ay.slice(0, 4)), Number(ay.slice(5, 7)) - 1, 1), "gelir", tutar, "okul");
-  return { aylik, kirilim };
+  return { aylik, kirilim, gelirKirilim };
 }
 
 // Tüm dönemlerdeki nakit/IBAN okul tahsilatları: ay -> tutar (ham öğrenci satırlarından; kart ödemeleri faturalandığı için hariç).

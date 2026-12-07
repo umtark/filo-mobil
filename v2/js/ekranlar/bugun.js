@@ -10,7 +10,7 @@ import { aracAc, aracDurumu } from "./filo.js";
 import { ciktiDugmeleri } from "../cikti.js";
 import { genelVeri, genelDurumPdf } from "../cikti_genel.js";
 import { baslik, duz } from "../metin.js";
-import { DONEMLER, VARSAYILAN_DONEM, donemAraligi, aylikSeri, kpiOzeti, giderKirilimi, filoOzeti, uyariOzeti, uyariOnceligi, hareketler, tutarYaz } from "../ozet.js";
+import { DONEMLER, VARSAYILAN_DONEM, donemAraligi, aylikSeri, kpiOzeti, giderKirilimi, gelirKirilimi, filoOzeti, uyariOzeti, uyariOnceligi, hareketler, tutarYaz } from "../ozet.js";
 import { trendGrafigi, dagilimCubugu, giderDagilimi, paraSayaci, adetSayaci, sayac, canlandir } from "../grafik.js";
 
 // Tek dönem seçimi hem özet kartını hem grafiği yönetir; dinleyiciler her çizimde yeniden kurulur.
@@ -163,10 +163,10 @@ async function filoKarti(sekmeyeGit) {
 
 // ── Gelir / gider grafikleri ────────────────────────────────────────────────
 // Giderin kaynağı satırına dokununca ilgili ekran açılır (yetkisi olmayan kaynak düz satır kalır).
-const KAYNAK_EKRANI = { fatura: ["fatura", "gelen"], akaryakit: ["petrol"], esnaf: ["esnaf"], servis: ["okul", "puantaj"] };
+const KAYNAK_EKRANI = { fatura: ["fatura", "gelen"], akaryakit: ["petrol"], esnaf: ["esnaf"], servis: ["okul", "puantaj"], gfatura: ["fatura", "giden"], gokul: ["okul", "tahsilat"] };
 
 async function trendKarti(sekmeyeGit) {
-  const { aylik, kirilim } = await aylikVeri();
+  const { aylik, kirilim, gelirKirilim } = await aylikVeri();
   const grafikAlani = h("div"), dagilimAlani = h("div", { class: "dagilim-alan" }), donemAdi = h("span", { class: "kart-meta" });
   let seri = [], secilenAy = null;   // secilenAy: grafikte dokunulan ay; yoksa tüm dönemin toplamı gösterilir
   const dagilimCiz = () => {
@@ -175,13 +175,18 @@ async function trendKarti(sekmeyeGit) {
     const donem = baslik((DONEMLER.find(([kod]) => kod === durum.donem) || DONEMLER[0])[1]);
     const baslikSatiri = h("div", { class: "dagilim-baslik" }, h("h4", {}, `${baslik("dash_pie_title")} · ${x ? ayAdi(x.ay) : donem}`),
       x && h("button", { class: "dagilim-sifirla", type: "button", onclick: () => { secilenAy = null; dagilimCiz(); } }, donem));
-    const kaynaklar = giderKirilimi(kirilim, x ? [x.ay] : seri.map((s) => s.ay));
+    const aylar = x ? [x.ay] : seri.map((s) => s.ay);
+    const kaynaklar = giderKirilimi(kirilim, aylar), gelirKaynaklari = gelirKirilimi(gelirKirilim, aylar);
+    const git = (anahtar) => {
+      const [sekme, alt] = KAYNAK_EKRANI[anahtar] || [];
+      return sekme && veri.izinVar(sekme) && sekmeyeGit ? () => sekmeyeGit(sekme, alt) : null;
+    };
+    const kaynakBasligi = (ad) => h("div", { class: "dagilim-baslik kaynak-baslik" }, h("h4", {}, `${ad} · ${x ? ayAdi(x.ay) : donem}`));
     dagilimAlani.replaceChildren(baslikSatiri, gelir + gider > 0 ? dagilimCubugu(gelir, gider) : bosDurum(baslik("dash_chart_no_data")),
-      kaynaklar.length > 0 && h("div", { class: "dagilim-baslik kaynak-baslik" }, h("h4", {}, `Giderin Kaynağı · ${x ? ayAdi(x.ay) : donem}`)),
-      kaynaklar.length > 0 && giderDagilimi(kaynaklar, (anahtar) => {
-        const [sekme, alt] = KAYNAK_EKRANI[anahtar] || [];
-        return sekme && veri.izinVar(sekme) && sekmeyeGit ? () => sekmeyeGit(sekme, alt) : null;
-      }));
+      gelirKaynaklari.length > 0 && kaynakBasligi("Gelirin Kaynağı"),
+      gelirKaynaklari.length > 0 && giderDagilimi(gelirKaynaklari, git),
+      kaynaklar.length > 0 && kaynakBasligi("Giderin Kaynağı"),
+      kaynaklar.length > 0 && giderDagilimi(kaynaklar, git));
   };
   function guncelle() {
     seri = aylikSeri(aylik, donemAraligi(durum.donem, aylik));
