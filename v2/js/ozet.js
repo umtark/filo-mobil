@@ -4,7 +4,7 @@ import { firmaAyniMi } from "./firma_suz.js";
 import { baslik } from "./metin.js";
 
 export const DONEMLER = [["this_month", "dash_period_this_month"], ["last_month", "dash_period_last_month"], ["3m", "dash_period_last_3"], ["6m", "dash_period_last_6"], ["12m", "dash_period_last_12"], ["ytd", "dash_period_this_year"], ["all", "dash_period_all"]];
-export const VARSAYILAN_DONEM = "12m";
+export const VARSAYILAN_DONEM = "3m";
 
 export const ayEtiketi = (ay) => `${baslik(`mon_${ay.slice(5, 7)}`)} ${ay.slice(2, 4)}`;
 
