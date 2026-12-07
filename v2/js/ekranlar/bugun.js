@@ -2,7 +2,7 @@
 // Her blok kendi verisini yükler; biri hata verirse diğerleri görünmeye devam eder.
 import { h, kart, kartBasligi, satir, cipler, bosDurum, yukleniyor, hataGoster, sayfalamali, gunGruplu } from "../ui.js";
 import * as veri from "../veri.js";
-import { aylikHesap, okulToplam } from "../hesap.js";
+import { aylikHesap, okulNakitIbanGelirleri, okulToplam } from "../hesap.js";
 import { servisGiderleri } from "../puantaj.js";
 import { para, bugun, tarihYaz, ayAdi } from "../bicim.js";
 import { durum as okulDurumu } from "./okul.js";
@@ -64,8 +64,13 @@ const donemCipleri = (secili, sec) => {
 };
 
 async function aylikVeri() {
-  const [faturalar, akaryakit, esnaflar, servisGider] = await Promise.all([veri.faturalar(), veri.akaryakit(), veri.esnaflar(), servisGiderleriYukle()]);
-  return aylikHesap(faturalar, akaryakit, esnaflar, servisGider);
+  const [faturalar, akaryakit, esnaflar, servisGider, okulGelir] = await Promise.all([veri.faturalar(), veri.akaryakit(), veri.esnaflar(), servisGiderleriYukle(), okulGelirleriYukle()]);
+  return aylikHesap(faturalar, akaryakit, esnaflar, servisGider, okulGelir);
+}
+
+// Faturasız (nakit/IBAN) okul tahsilatı gelirdir; okul izni olmayan kullanıcıda okunamazsa gelir hesabı okulsuz devam eder.
+async function okulGelirleriYukle() {
+  try { return okulNakitIbanGelirleri(await veri.okulHamTum()); } catch { return new Map(); }
 }
 
 // Servis ücretleri okul verisinden gelir; okul izni olmayan kullanıcıda okunamazsa gider hesabı servissiz devam eder.

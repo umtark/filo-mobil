@@ -256,6 +256,8 @@ export const icYerler = () => ham("ic_gidilen_yerler");
 export const icSoforler = () => ham("ic_soforler");
 export const hamKayit = async (tablo, id) => (await hamListe(tablo)).find((x) => x.id === id) || null;
 export const hamListe = (tablo) => (tablo === "okul_ogrenciler" ? okulGorunumu() : ham(tablo));
+// Dönem görünümü uygulanmamış öğrenci satırları: asıl dönem üstte, diğer dönemler donem_veri altında (tüm dönemlerin tahsilatı için).
+export const okulHamTum = () => ham("okul_ogrenciler");
 export const araclar = async () => {
   const [satirlar, ayar] = await Promise.all([ham("araclar"), ayarlar().catch(() => ({}))]);
   return satirlar.map((a) => aracKaydi(a, ayar.bakim_periyodu_gun));

@@ -214,9 +214,9 @@ export const aylaraGore = (liste, anahtar = (r) => r.tarih) => {
 
 // ── Ana sayfa özeti ─────────────────────────────────────────────────────────
 // Giden fatura gelir; gelen fatura, akaryakıt alımı (istasyona yapılan ödeme hariç), esnaf işlemleri ve servis ücretleri (Servis Puantajı) gider.
-// Öğrenci faturaları öğrenci adına kesilip Faturalar'da gelir olarak zaten durduğu için okul tahsilatları ayrıca gelire eklenmez.
+// Kartla çekilen okul ödemelerine fatura kesilip Faturalar'da gelir olarak durduğu için kart ayrıca eklenmez; faturasız nakit ve IBAN tahsilatları okulGelir ile gelire eklenir.
 // aylik: ay -> {gelir, gider}; kirilim: ay -> giderin kaynağı {fatura, akaryakit, esnaf, servis} (toplamları gideri verir).
-export function aylikHesap(faturalar, akaryakit, esnaflar, servisGider = new Map()) {
+export function aylikHesap(faturalar, akaryakit, esnaflar, servisGider = new Map(), okulGelir = new Map()) {
   const aylik = new Map(), kirilim = new Map();
   const ekle = (t, anahtar, tutar, kaynak) => {
     if (!t) return;
@@ -232,7 +232,25 @@ export function aylikHesap(faturalar, akaryakit, esnaflar, servisGider = new Map
   for (const r of akaryakit) if (!r.odeme) ekle(r.tarih, "gider", r.tutar, "akaryakit");
   for (const e of esnaflar) for (const i of e.islemler) if (!i.odeme) ekle(i.tarih, "gider", i.toplam, "esnaf");
   for (const [ay, tutar] of servisGider) ekle(new Date(Number(ay.slice(0, 4)), Number(ay.slice(5, 7)) - 1, 1), "gider", tutar, "servis");
+  for (const [ay, tutar] of okulGelir) ekle(new Date(Number(ay.slice(0, 4)), Number(ay.slice(5, 7)) - 1, 1), "gelir", tutar, "okul");
   return { aylik, kirilim };
+}
+
+// Tüm dönemlerdeki nakit/IBAN okul tahsilatları: ay -> tutar (ham öğrenci satırlarından; kart ödemeleri faturalandığı için hariç).
+export function okulNakitIbanGelirleri(satirlar) {
+  const m = new Map();
+  for (const o of satirlar) {
+    if (String(o.id).startsWith("srv_")) continue;
+    const listeler = [o.odeme_gecmisi, ...Object.values(o.donem_veri || {}).map((d) => d && d.odeme_gecmisi)];
+    for (const liste of listeler) {
+      for (const g of Array.isArray(liste) ? liste : []) {
+        if (String(g.yontem || "nakit").toLowerCase() === "kart") continue;
+        const t = tarihCoz(g.tarih);
+        if (t) m.set(ayAnahtari(t), (m.get(ayAnahtari(t)) || 0) + sayi(g.tutar));
+      }
+    }
+  }
+  return m;
 }
 
 export const aylikGelirGider = (...args) => aylikHesap(...args).aylik;

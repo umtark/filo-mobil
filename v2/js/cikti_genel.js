@@ -56,7 +56,7 @@ export function genelVeri({ faturalar, akaryakit, esnaflar, icHizmet, okul, arac
       if (!icinde(g.tarih)) continue;
       ok.tahsil += g.tutar;
       ok[g.yontem === "iban" ? "iban" : g.yontem === "kart" ? "kart" : "nakit"] += g.tutar;
-      ay(g.tarih).gelir += g.tutar;
+      if (g.yontem !== "kart") ay(g.tarih).gelir += g.tutar;   // kart ödemeleri giden faturayla zaten gelirde
     }
   }
 
@@ -81,7 +81,7 @@ export function genelVeri({ faturalar, akaryakit, esnaflar, icHizmet, okul, arac
     seri = seri.slice(-24);
   }
 
-  const topGelir = fat.gelir + ic.gelir + ok.tahsil, topGider = fat.gider + akar.gider + esn.gider;
+  const topGelir = fat.gelir + ic.gelir + ok.tahsil - ok.kart, topGider = fat.gider + akar.gider + esn.gider;
   return { fat, akar, esn, ic, ok, firmalar: [...firmalar.values()].sort((a, b) => b.adet - a.adet), belge, seri, araclar, topGelir, topGider, net: topGelir - topGider };
 }
 
@@ -244,7 +244,7 @@ export function genelDurumPdf(ctx, v) {
     ["Akaryakıt", "-", tl(v.akar.gider)],
     ["Esnaf/Bakım", "-", tl(v.esn.gider)],
     ["İç Hizmet", tl(v.ic.gelir), "-"],
-    ["Okul/Servis Tahsilat", tl(v.ok.tahsil), "-"],
+    ["Okul/Servis Tahsilat (Nakit+IBAN)", tl(v.ok.tahsil - v.ok.kart), "-"],
   ], RENK.finans, { toplam: ["TOPLAM", tl(v.topGelir), tl(v.topGider)] });
   netKutu(b, net);
   if (v.seri.length) {
