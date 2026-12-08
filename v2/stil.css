@@ -256,8 +256,8 @@ body.detay-acik { overflow: hidden; }
 .kiralik-izgara { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 6px 0; }
 .kiralik-baslik { text-align: center; font-size: 12px; color: var(--soluk); padding-bottom: 2px; }
 .kiralik-gun { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-height: 54px; padding: 4px 0; border-radius: 10px; border: 1px solid var(--cizgi); background: var(--yuzey2); color: var(--yazi); }
-.kiralik-gun.hafta-sonu { background: color-mix(in srgb, #fbbf24 22%, var(--yuzey2)); border-color: color-mix(in srgb, #fbbf24 45%, var(--cizgi)); }
-.kiralik-gun.hafta-sonu.paz { background: color-mix(in srgb, #92400e 55%, var(--yuzey2)); border-color: color-mix(in srgb, #b45309 60%, var(--cizgi)); }
+.kiralik-gun.hafta-sonu { background: color-mix(in srgb, #fb923c 26%, var(--yuzey2)); border-color: color-mix(in srgb, #fb923c 45%, var(--cizgi)); }
+.kiralik-gun.hafta-sonu.paz { background: color-mix(in srgb, #ea580c 50%, var(--yuzey2)); border-color: color-mix(in srgb, #ea580c 65%, var(--cizgi)); }
 .kiralik-gun.dolu { border-color: var(--yesil); }
 .kiralik-gun .kg-no { font-size: 11px; color: var(--soluk); line-height: 1.1; }
 .kiralik-gun .kg-deger { font-size: 20px; line-height: 1.15; font-variant-numeric: tabular-nums; }
@@ -272,8 +272,8 @@ body.detay-acik { overflow: hidden; }
 .kiralik-tablo .kt-gun { min-width: 32px; padding: 0; }
 .kiralik-tablo th.kt-gun { display: table-cell; }
 .kiralik-tablo th.kt-gun small { display: block; font-weight: 400; color: var(--soluk); font-size: 10px; }
-.kiralik-tablo .hafta-sonu { background: color-mix(in srgb, #fbbf24 28%, var(--yuzey2)); }
-.kiralik-tablo .hafta-sonu.paz { background: color-mix(in srgb, #92400e 55%, var(--yuzey2)); }
+.kiralik-tablo .hafta-sonu { background: color-mix(in srgb, #fb923c 30%, var(--yuzey2)); }
+.kiralik-tablo .hafta-sonu.paz { background: color-mix(in srgb, #ea580c 50%, var(--yuzey2)); }
 .kiralik-kartlar { display: flex; flex-direction: column; gap: 12px; }
 .kiralik-kartlar .kiralik-tablo-baslik { margin-bottom: 0; border-radius: 10px; }
 .kk-secici { position: sticky; top: 0; z-index: 4; padding: 6px 0; background: var(--zemin); }
@@ -289,7 +289,7 @@ body.detay-acik { overflow: hidden; }
 .kk-tutar { color: var(--kehribar); font-size: 16px; }
 .kiralik-toplam { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-radius: 14px; background: #dc2626; color: #fff; font-weight: 800; }
 @media (prefers-color-scheme: light) {
-  .kiralik-gun.hafta-sonu.paz, .kiralik-tablo .hafta-sonu.paz { background: color-mix(in srgb, #f59e0b 55%, var(--yuzey2)); }
+  .kiralik-gun.hafta-sonu.paz, .kiralik-tablo .hafta-sonu.paz { background: color-mix(in srgb, #fb923c 60%, var(--yuzey2)); }
 }
 .kiralik-tablo .kt-hucre { width: 100%; min-width: 32px; min-height: 36px; border: 0; background: transparent; color: var(--soluk); font: inherit; }
 .kiralik-tablo .kt-hucre.dolu { color: var(--yazi); font-weight: 700; }
