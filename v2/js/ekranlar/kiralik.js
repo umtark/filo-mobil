@@ -9,7 +9,7 @@ import * as kh from "../kiralik_hesap.js";
 import { paraKesin, sayi, sayiYaz } from "../bicim.js";
 import { baslik as mb, etiket as me, duz, doldur } from "../metin.js";
 
-export const durum = { ay: kh.bugunAy(), firma: "", gorunum: "tablo" };
+export const durum = { ay: kh.bugunAy(), firma: "", gorunum: typeof window !== "undefined" && window.innerWidth < 700 ? "kart" : "tablo" };
 
 const BOYAMA = [0, 1, 2, 3, 4];
 let boyama = 1;   // gün hücresine dokununca yazılan sefer sayısı
@@ -134,13 +134,13 @@ export async function ciz(alt = "gider") {
     aySecici(),
     firmalar.length > 0 && secimAlani(mb("kiralik_firma").replace(/:$/, ""), [["", mb("kiralik_tum_firmalar")], ...firmalar.map((f) => [f, f])], durum.firma, (v) => { durum.firma = v; kokuYenile(); }),
     ozet,
-    segment([["tablo", "Tablo"], ["liste", "Liste"]], durum.gorunum, (k) => { durum.gorunum = k; kokuYenile(); }),
+    segment([["kart", "Kartlar"], ["tablo", "Tablo"], ["liste", "Liste"]], durum.gorunum, (k) => { durum.gorunum = k; kokuYenile(); }),
     yaz && ekleDugmesi(duz("kiralik_btn_ekle"), () => aracFormu(null, yon, araclar)),
     h("div", { class: "cikti-grup" },
       ciktiDugmeleri({ dosya: `kiralik_${yon}_${durum.ay}`, pdf: { ad: duz("kiralik_btn_pdf"), yatay: true, altSol: mb("kiralik_pdf_baslik"), uret: (c) => kiralikPdf(c, { ay: durum.ay, yon, satirlar }) } }),
       ciktiDugmeleri({ dosya: `kiralik_${yon}_${durum.ay}`, xlsx: { ad: duz("kiralik_btn_xlsx"), uret: (c) => kiralikXlsx(c, { ay: durum.ay, yon, satirlar }) } }),
       h("button", { class: "dugme ikincil kucuk", type: "button", onclick: () => planPaneli(yon, araclar, indeks) }, ikon("takvim", 18), duz(yon === "gider" ? "kiralik_plan_gider" : "kiralik_plan_gelir"))),
-    durum.gorunum === "liste" || !satirlar.length ? kayitlar : puantajTablosu(satirlar, indeks, yon, yaz));
+    durum.gorunum === "liste" || !satirlar.length ? kayitlar : durum.gorunum === "kart" ? puantajKartlari(satirlar, indeks, yon, yaz) : puantajTablosu(satirlar, indeks, yon, yaz));
 }
 
 // ── Ödeme / tahsilat planı ──────────────────────────────────────────────────
@@ -184,6 +184,9 @@ function boyamaSecici() {
   return secenekler;
 }
 
+// Cumartesi açık, Pazar koyu ton (stil.css: .hafta-sonu.cmt / .hafta-sonu.paz)
+const haftaSonuSinifi = (ay, g) => (!kh.haftaSonuMu(ay, g) ? "" : kh.haftaGunu(ay, g) === 5 ? " hafta-sonu cmt" : " hafta-sonu paz");
+
 // ── Aylık puantaj tablosu (masaüstü / Excel düzeni): satır = araç, sütun = gün; boş şema her ay araçlardan kurulur ──
 let tabloKaydirma = 0;   // yazım sonrası ekran yeniden çizilse de tablo kaldığı yerde dursun
 
@@ -215,7 +218,7 @@ function puantajTablosu(satirlar, indeks, yon, yaz) {
   };
 
   const baslikSatiri = h("tr", {}, h("th", { class: "kt-ad" }, me("kiralik_col_arac")), h("th", {}, mb("kiralik_plaka_kisa") || "Plaka"),
-    Array.from({ length: n }, (_, i) => h("th", { class: "kt-gun" + (kh.haftaSonuMu(ay, i + 1) ? " hafta-sonu" : "") }, h("span", {}, String(i + 1)), h("small", {}, kh.GUNLER[kh.haftaGunu(ay, i + 1)]))),
+    Array.from({ length: n }, (_, i) => h("th", { class: "kt-gun" + haftaSonuSinifi(ay, i + 1) }, h("span", {}, String(i + 1)), h("small", {}, kh.GUNLER[kh.haftaGunu(ay, i + 1)]))),
     h("th", { class: "kt-sefer" }, me("kiralik_col_sefer")), h("th", {}, me("kiralik_col_fiyat")), h("th", { class: "kt-tutar" }, yon === "gider" ? me("kiralik_col_tutar_gider") : me("kiralik_col_tutar")));
 
   const govde = satirlar.map((s) => {
@@ -225,7 +228,7 @@ function puantajTablosu(satirlar, indeks, yon, yaz) {
       Array.from({ length: n }, (_, i) => {
         const g = i + 1, dugme = h("button", { class: "kt-hucre", type: "button", disabled: !yaz, onclick: () => gunYaz(r, g) }, "0");
         r.gunler.set(g, dugme);
-        return h("td", { class: "kt-gun" + (kh.haftaSonuMu(ay, g) ? " hafta-sonu" : "") }, dugme);
+        return h("td", { class: "kt-gun" + haftaSonuSinifi(ay, g) }, dugme);
       }), r.sefer, r.fiyat, r.tutar);
     satirYaz(r);
     return tr;
@@ -239,6 +242,66 @@ function puantajTablosu(satirlar, indeks, yon, yaz) {
   requestAnimationFrame(() => { kap.scrollLeft = tabloKaydirma; });
   return kart(h("div", { class: "kiralik-tablo-baslik" }, `${kh.buyuk(kh.ayAdi(ay))} PUANTAJ`),
     yaz && h("p", { class: "ipucu" }, "Önce sefer sayısını seçin, sonra gün hücrelerine dokunun. Aynı hücreye tekrar dokunmak sıfırlar."), yaz && boyamaSecici(), kap);
+}
+
+// ── Aylık puantaj kartları (dar / dikey ekran): her araç ayın takvimiyle bir kart; 31 sütunlu tablo dikey ekrana sığmıyordu ──
+function puantajKartlari(satirlar, indeks, yon, yaz) {
+  const ay = durum.ay, n = kh.gunSayisi(ay);
+  const refler = [];
+  const toplamSefer = h("strong"), toplamTutar = h("strong");
+  const toplamlariYaz = () => {
+    const o = kh.ozet(refler.map((r) => kh.satir(r.arac, indeks, ay)));
+    toplamSefer.textContent = sayiYaz(o.sefer);
+    toplamTutar.textContent = paraKesin(o.tutar);
+  };
+  const satirYaz = (r) => {
+    const s = kh.satir(r.arac, indeks, ay);
+    for (const [g, dugme] of r.gunler) {
+      const v = Number(s.gunler[String(g)] || 0);
+      dugme.querySelector(".kg-deger").textContent = sayiYaz(v);
+      dugme.classList.toggle("dolu", v > 0);
+      dugme.setAttribute("aria-label", `${r.arac.ad}, ${g} ${kh.ayAdi(ay)}: ${sayiYaz(v)} sefer`);
+    }
+    r.sefer.textContent = sayiYaz(s.sefer);
+    r.fiyat.textContent = kh.fiyatEtiketi(s.fiyat, s.kdv_orani, s.tevkifat);
+    r.tutar.textContent = paraKesin(s.tutar);
+  };
+  const gunYaz = (r, g) => {
+    const mevcut = Number(kh.satir(r.arac, indeks, ay).gunler[String(g)] || 0), deger = mevcut === boyama ? 0 : boyama;
+    const p = kh.puantajHazirla(r.arac, indeks, ay);
+    if (deger > 0) p.gunler[String(g)] = deger; else delete p.gunler[String(g)];
+    (indeks[r.arac.id] ||= {})[ay] = p;
+    planla(r.arac, ay, indeks, (b) => b.gunler.set(String(g), deger));
+    satirYaz(r);
+    toplamlariYaz();
+  };
+
+  const kartlar = satirlar.map((s) => {
+    const r = { arac: s.arac, gunler: new Map(), sefer: h("strong"), fiyat: h("span", { class: "soluk" }), tutar: h("strong", { class: "kk-tutar" }) };
+    refler.push(r);
+    const izgara = h("div", { class: "kiralik-izgara", role: "grid", "aria-label": `${s.arac.ad} ${kh.ayAdi(ay)} günlük sefer sayıları` });
+    kh.GUNLER.forEach((g) => izgara.append(h("span", { class: "kiralik-baslik" }, g)));
+    for (let i = 0; i < kh.haftaGunu(ay, 1); i++) izgara.append(h("span"));
+    for (let g = 1; g <= n; g++) {
+      const dugme = h("button", { class: "kiralik-gun" + haftaSonuSinifi(ay, g), type: "button", disabled: !yaz, onclick: () => gunYaz(r, g) },
+        h("span", { class: "kg-no" }, String(g)), h("strong", { class: "kg-deger" }, "0"));
+      r.gunler.set(g, dugme);
+      izgara.append(dugme);
+    }
+    satirYaz(r);
+    return h("div", { class: "kart kiralik-kart" },
+      h("div", { class: "kk-ust" }, h("strong", { class: "kk-ad" }, s.arac.ad + (s.arac.aktif === false ? " (pasif)" : "")), h("span", { class: "soluk" }, s.arac.plaka || "-")),
+      r.fiyat, izgara,
+      h("div", { class: "kk-alt" }, h("span", {}, `${me("kiralik_col_sefer")}: `, r.sefer), r.tutar));
+  });
+  toplamlariYaz();
+
+  return h("div", { class: "kiralik-kartlar" },
+    h("div", { class: "kiralik-tablo-baslik" }, `${kh.buyuk(kh.ayAdi(ay))} PUANTAJ`),
+    yaz && h("p", { class: "ipucu" }, "Önce sefer sayısını seçin, sonra gün kutularına dokunun. Aynı güne tekrar dokunmak sıfırlar."),
+    yaz && h("div", { class: "kk-secici" }, boyamaSecici()),
+    kartlar,
+    h("div", { class: "kiralik-toplam" }, h("span", {}, "TOPLAM"), h("span", {}, `${me("kiralik_col_sefer")}: `, toplamSefer), toplamTutar));
 }
 
 async function detay(aracId) {
@@ -278,7 +341,7 @@ async function detay(aracId) {
     goster(g);
   };
   for (let g = 1; g <= n; g++) {
-    const dugme = h("button", { class: "kiralik-gun" + (kh.haftaSonuMu(ay, g) ? " hafta-sonu" : ""), type: "button", disabled: !yaz,
+    const dugme = h("button", { class: "kiralik-gun" + haftaSonuSinifi(ay, g), type: "button", disabled: !yaz,
       onclick: () => { const mevcut = Number(p.gunler[String(g)] || 0); gunYaz(g, mevcut === boyama ? 0 : boyama); toplamlar(); } },
     h("span", { class: "kg-no" }, String(g)), h("strong", { class: "kg-deger" }, "0"));
     hucreler.set(g, { dugme });

@@ -1,5 +1,5 @@
 // Çıktı raporlarının ortak, tarayıcıdan bağımsız yardımcıları (sayı/tarih biçimi, dönem süzgeci, Excel matris yardımcıları).
-import { ayAnahtari, ayEkle, bugun, tarihCoz } from "./bicim.js";
+import { ayAdi, ayAnahtari, ayEkle, bugun, tarihCoz } from "./bicim.js";
 
 const p2 = (n) => String(n).padStart(2, "0");
 
@@ -34,7 +34,7 @@ export function donemCoz({ tur = "tumu", ay = "", bas = "", bit = "" } = {}) {
   return {
     ay: hedef, sinirli: Boolean(hedef),
     son: hedef ? new Date(Number(hedef.slice(0, 4)), Number(hedef.slice(5, 7)), 0, 23, 59, 59) : null,
-    etiket: hedef ? `${hedef.slice(5)}.${hedef.slice(0, 4)}` : "Tüm Kayıtlar",
+    etiket: hedef ? ayAdi(hedef) : "Tüm Kayıtlar",
     icinde: (tarih) => !hedef || Boolean(tarih && ayAnahtari(tarih) === hedef),
   };
 }

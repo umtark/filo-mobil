@@ -1,6 +1,6 @@
 // Genel Durum Raporu (masaüstündeki "genel_durum_raporu_pdf" kitapçığının mobil karşılığı): kapak, finansal özet, faturalar, araç filosu,
 // araç işlemleri, iç hizmet, okul/servis tahsilat. Grafikler vektör olarak çizilir.
-import { ayAnahtari, ayEkle } from "./bicim.js";
+import { ayAdi, ayAnahtari, ayEkle } from "./bicim.js";
 import { faturaGelirMi, faturaIsaret } from "./hesap.js";
 import { tl, sayiTr, gg, ggSaat } from "./cikti_yardim.js";
 
@@ -77,7 +77,7 @@ export function genelVeri({ faturalar, akaryakit, esnaflar, icHizmet, okul, arac
   let seri = [];
   if (anahtarlar.length) {
     const ilk = donem.ay || anahtarlar[0], son = donem.ay || anahtarlar[anahtarlar.length - 1];
-    for (let k = ilk; k <= son; k = ayEkle(k, 1)) { const v = aylik.get(k) || { gelir: 0, gider: 0 }; seri.push({ etiket: `${k.slice(5)}.${k.slice(2, 4)}`, tam: `${k.slice(5)}.${k.slice(0, 4)}`, ...v }); }
+    for (let k = ilk; k <= son; k = ayEkle(k, 1)) { const v = aylik.get(k) || { gelir: 0, gider: 0 }; seri.push({ etiket: `${k.slice(5)}.${k.slice(2, 4)}`, tam: ayAdi(k), ...v }); }
     seri = seri.slice(-24);
   }
 
@@ -208,7 +208,9 @@ export function genelDurumPdf(ctx, v) {
   b.metin(b.kenar, b.y + mm(15), "GENEL DURUM RAPORU", { boyut: 24, kalin: true, renk: "#ffffff", hiza: "orta", genislik: b.genislik });
   b.bosluk(mm(32));
   if (ctx.firma) { b.metin(b.kenar, b.y, ctx.firma, { boyut: 17, kalin: true, renk: "#0f172a", hiza: "orta", genislik: b.genislik }); b.bosluk(mm(9)); }
-  const donemMetni = `Rapor Dönemi:  ${ctx.donem.etiket}` + (v.seri.length ? `  (${v.seri[0].tam}  -  ${v.seri[v.seri.length - 1].tam})` : "");
+  // Tek ay seçiliyse etiket zaten ayı söyler ("Kasım 2026"); aralıkta ve "tüm kayıtlar"da kapsanan aylar yanına yazılır
+  const ilkAy = v.seri.length ? v.seri[0].tam : "", sonAy = v.seri.length ? v.seri[v.seri.length - 1].tam : "";
+  const donemMetni = `Rapor Dönemi:  ${ctx.donem.etiket}` + (v.seri.length && !(ilkAy === sonAy && ctx.donem.etiket === ilkAy) ? `  (${ilkAy}${ilkAy === sonAy ? "" : `  -  ${sonAy}`})` : "");
   const rw = mm(150);
   b.dikdortgen(b.kenar + (b.genislik - rw) / 2, b.y, rw, mm(11), { dolgu: "#eff6ff", cizgi: "#93c5fd", kalinlik: 1 });
   b.metin(b.kenar, b.y + mm(7.2), donemMetni, { boyut: 11.5, kalin: true, renk: RENK.mavi, hiza: "orta", genislik: b.genislik });
