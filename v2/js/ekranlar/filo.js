@@ -63,7 +63,7 @@ async function aracEkrani() {
     sonuc.replaceChildren(g.length ? sayfalamali(g, aracSatiri) : bosDurum("Araç bulunamadı."));
   }
   guncelle();
-  return h("div", {}, veri.yazabilir("arac") && ekleDugmesi(md("qpushbutton__yeni_arac_ekle"), () => duz.aracFormu(null)),
+  return h("div", { class: "sayfa-ic" }, veri.yazabilir("arac") && ekleDugmesi(md("qpushbutton__yeni_arac_ekle"), () => duz.aracFormu(null)),
     aramaKutusu(d.arama, (v) => { d.arama = v; guncelle(); }, mb("arac_carsaf_ara_placeholder")),
     ciktiDugmeleri({ dosya: "arac_kayitlari",
       pdf: { yatay: true, altSol: "Araç Kayıtları Analiz Raporu", secenekler: ARAC_SECENEK, firmalar: aracFirmalari, uret: async (c) => aracPdf(c, await aracCiktisi(c)) },
@@ -86,7 +86,7 @@ async function kayitEkrani(tur) {
     .sort((x, y) => (y.tarih ? y.tarih.getTime() : 0) - (x.tarih ? x.tarih.getTime() : 0));
   const yaz = veri.yazabilir("arac");
   const yeni = yaz && ekleDugmesi(`Yeni ${KAYIT_ADLARI[tur]} kaydı`, () => duz.aracKayitFormu(null, tur, null));
-  if (!tumu.length) return h("div", {}, yeni, bosDurum(t.bos));
+  if (!tumu.length) return h("div", { class: "sayfa-ic" }, yeni, bosDurum(t.bos));
   const d = durum.kayit;
   const sonuc = h("div");
   const ozet = h("p", { class: "soluk ozet-satir" });
@@ -101,7 +101,7 @@ async function kayitEkrani(tur) {
     sonuc.replaceChildren(g.length ? sayfalamali(g, satirOlustur) : bosDurum("Kayıt bulunamadı."));
   }
   guncelle();
-  return h("div", {}, yeni, aramaKutusu(d.arama, (v) => { d.arama = v; guncelle(); }, "Plaka ya da açıklama ara"), ozet, sonuc);
+  return h("div", { class: "sayfa-ic" }, yeni, aramaKutusu(d.arama, (v) => { d.arama = v; guncelle(); }, "Plaka ya da açıklama ara"), ozet, sonuc);
 }
 
 function aracSatiri(a) {
@@ -230,11 +230,11 @@ async function icHizmetEkrani() {
   const sirali = [...aylar.keys()].sort().reverse();
   const d = durum.ic;
   const yeni = veri.yazabilir("ic_hizmet") && h("div", { class: "form" }, ekleDugmesi(md("ic_yeni_sefer"), () => duz.icHizmetFormu(null)), iceAktarDugmesi("ic_hizmet"));
-  if (!sirali.length) return h("div", {}, yeni, bosDurum("İç hizmet kaydı yok."));
+  if (!sirali.length) return h("div", { class: "sayfa-ic" }, yeni, bosDurum("İç hizmet kaydı yok."));
   const bu = ayAnahtari(bugun());
   if (!sirali.includes(d.ay)) d.ay = sirali.includes(bu) ? bu : sirali[0];
 
-  const kap = h("div");
+  const kap = h("div", { class: "sayfa-ic" });
   function guncelle() {
     const ay = aylar.get(d.ay) || [];
     const tutar = ay.reduce((t, s) => t + s.tutar, 0);

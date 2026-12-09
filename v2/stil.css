@@ -65,6 +65,7 @@ body.detay-acik { overflow: hidden; }
 .ust h1 { flex: 1; min-width: 0; font-size: 17px; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .icerik, .detay-icerik { flex: 1; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .sayfa { padding: var(--kenar); padding-bottom: 32px; display: flex; flex-direction: column; gap: 12px; }
+.sayfa-ic { display: flex; flex-direction: column; gap: 12px; }   /* ekranın kendi kapsayıcısı: ekle düğmesi, arama, süzgeç, çipler ve liste birbirine yapışmaz */
 .tam-ekran { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; padding: 24px; }
 
 /* ── Alt sekmeler ── */
@@ -497,7 +498,8 @@ button, a, [role="button"], input, select { touch-action: manipulation; }
 @media (prefers-reduced-motion: reduce) { .yontem-kart { transition: none; transform: none !important; } }
 
 /* ── Kayıt ekleme / düzenleme ── */
-.sayfa > div > .dugme.genis { margin-bottom: 10px; }
+.sayfa > div:not(.sayfa-ic) > .dugme.genis { margin-bottom: 10px; }
+.sayfa-ic > .cikti-dugmeleri, .sayfa-ic > .cikti-grup { margin: 0; }
 .dugme.kucuk { min-height: 44px; padding: 0 14px; font-size: 13px; gap: 6px; margin: 4px 0 8px; }
 .kart-baslik { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .kart-baslik h3 { margin: 0; }

@@ -89,8 +89,8 @@ export function servisOgrenciPdf(ctx, ham, servis) {
   const l = servisOgrencileri(ham, servis), b = ctx.belge;
   ctx.ust(servisBaslik(servis), { donem: false });
   b.tablo({
-    boyut: 8.5, baslikArka: "#334155", zebra: ["#ffffff", "#f1f5f9"],
-    sutunlar: [{ b: "No", g: 12 }, { b: "Adı Soyadı", g: 55, hiza: "sol" }, { b: "Sınıf", g: 20 }, { b: "Öğrenci Tel", g: 30 }, { b: "Veli Adı / Meslek", g: 45, hiza: "sol" }, { b: "Veli Tel", g: 40 }, { b: "Adres", a: 1, hiza: "sol" }],
+    boyut: 8.5, baslikArka: "#334155", zebra: ["#ffffff", "#f1f5f9"], tekSayfa: true,
+    sutunlar: [{ b: "No", g: 9 }, { b: "Adı Soyadı", g: 42, hiza: "sol" }, { b: "Sınıf", g: 22 }, { b: "Öğrenci Tel", g: 24 }, { b: "Veli Adı / Meslek", g: 42, hiza: "sol" }, { b: "Veli Tel", g: 40 }, { b: "Adres", a: 1, hiza: "sol" }],
     satirlar: l.map((o, i) => [String(i + 1), dolu(o.ad_soyad), dolu(o.sinif), dolu(o.ogrenci_tel), dolu(o.veli_adi), veliTel(o), dolu(o.adres)]),
   });
 }

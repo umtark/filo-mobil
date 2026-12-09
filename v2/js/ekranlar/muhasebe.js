@@ -40,7 +40,7 @@ async function faturaEkrani(alt = "tum") {
     sonuc.replaceChildren(g.length ? sayfalamali(g, gunGruplu(g, faturaSatiri, (f) => f.tarih, gunOzeti)) : bosDurum("Fatura bulunamadı."));
   }
   guncelle();
-  return h("div", {}, veri.yazabilir("fatura") && ekleDugmesi(md("yeni_fatura_ekle"), () => duz.faturaFormu(null)), iceAktarDugmesi("fatura"), edmDugmeleri(),
+  return h("div", { class: "sayfa-ic" }, veri.yazabilir("fatura") && ekleDugmesi(md("yeni_fatura_ekle"), () => duz.faturaFormu(null)), iceAktarDugmesi("fatura"), edmDugmeleri(),
     aramaKutusu(d.arama, (v) => { d.arama = v; guncelle(); }, mb("flt_arama_placeholder")), h("div", { class: "ozet-sira" }, ozet, aktar), sonuc);
 }
 
@@ -253,10 +253,10 @@ async function akaryakitEkrani() {
   const d = durum.petrol;
   const bu = ayAnahtari(bugun());
   const yeni = veri.yazabilir("petrol") && h("div", { class: "form" }, ekleDugmesi(mb("petrol_yeni_alim_ekle"), () => duz.akaryakitFormu(null)), iceAktarDugmesi("akaryakit"));
-  if (!sirali.length) return h("div", {}, yeni, bosDurum("Akaryakıt kaydı yok."));
+  if (!sirali.length) return h("div", { class: "sayfa-ic" }, yeni, bosDurum("Akaryakıt kaydı yok."));
   if (!sirali.includes(d.ay)) d.ay = sirali.includes(bu) ? bu : sirali[0];
 
-  const kap = h("div");
+  const kap = h("div", { class: "sayfa-ic" });
   function guncelle() {
     const ay = (aylar.get(d.ay) || []);
     const alim = ay.filter((r) => !r.odeme);

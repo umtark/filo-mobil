@@ -41,7 +41,7 @@ export async function ciz() {
     }
     const sirali = [...gruplar.values()].sort((a, b) => sirala(a.ad, b.ad));
     if (!sirali.length) return bosDurum("Evrak bulunamadı.");
-    return h("div", {}, h("p", { class: "soluk ozet-satir" }, `${sirali.length} firma · ${liste.length} evrak`),
+    return h("div", { class: "sayfa-ic" }, h("p", { class: "soluk ozet-satir" }, `${sirali.length} firma · ${liste.length} evrak`),
       sayfalamali(sirali, (g) => satir({ baslik: g.ad, alt: `${g.adet} evrak`, sag: g.doldu ? `${g.doldu} süresi doldu` : g.yakin ? `${g.yakin} süresi yaklaşıyor` : "", ton: g.doldu ? "kirmizi" : g.yakin ? "kehribar" : "",
         onclick: () => { durum.firma = g.ad; guncelle(); document.getElementById("icerik")?.scrollTo({ top: 0 }); } })));
   }

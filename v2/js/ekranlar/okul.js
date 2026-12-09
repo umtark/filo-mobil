@@ -242,7 +242,7 @@ function ikiDonemDiyalogu(adaylar) {
 async function kullanmayanEkrani() {
   const liste = await veri.okulServisKullanmayan();
   const yeni = veri.yazabilir("okul") && ekleDugmesi(duz("okul_yeni_ogrenci"), () => ed.ogrenciFormu(null));
-  if (!liste.length) return h("div", {}, yeni, bosDurum("Servis kullanmayan öğrenci yok."));
+  if (!liste.length) return h("div", { class: "sayfa-ic" }, yeni, bosDurum("Servis kullanmayan öğrenci yok."));
   const sonuc = h("div");
   const ozet = h("p", { class: "soluk ozet-satir" });
   function guncelle() {
@@ -251,7 +251,7 @@ async function kullanmayanEkrani() {
     sonuc.replaceChildren(g.length ? sayfalamali(g, (o) => satir({ baslik: o.ad, alt: [o.sinif, o.veli].filter(Boolean).join(" · "), sag: o.neden, onclick: () => detayAc(o.ad, () => kullanmayanDetay(o.id)), kayit: `okul_ogrenciler/${o.id}` })) : bosDurum("Öğrenci bulunamadı."));
   }
   guncelle();
-  return h("div", {}, yeni, ciktiDugmeleri({ dosya: "servis_kullanmayanlar", xlsx: { uret: async (c) => kullanmayanXlsx(c, await okulHam()) } }), aramaKutusu(durum.kullanmayan, (v) => { durum.kullanmayan = v; guncelle(); }, mb("okul_skul_ara_ph")), ozet, sonuc);
+  return h("div", { class: "sayfa-ic" }, yeni, ciktiDugmeleri({ dosya: "servis_kullanmayanlar", xlsx: { uret: async (c) => kullanmayanXlsx(c, await okulHam()) } }), aramaKutusu(durum.kullanmayan, (v) => { durum.kullanmayan = v; guncelle(); }, mb("okul_skul_ara_ph")), ozet, sonuc);
 }
 
 async function kullanmayanDetay(id) {
@@ -268,7 +268,7 @@ async function kullanmayanDetay(id) {
 async function servislerEkrani() {
   const liste = await veri.okulServisler();
   const yeni = veri.yazabilir("okul") && ekleDugmesi(duz("okul_yeni_servis"), () => ed.servisFormu(null));
-  if (!liste.length) return h("div", {}, yeni, bosDurum("Servis kaydı yok."));
+  if (!liste.length) return h("div", { class: "sayfa-ic" }, yeni, bosDurum("Servis kaydı yok."));
   const sonuc = h("div");
   const ozet = h("p", { class: "soluk ozet-satir" });
   function guncelle() {
@@ -284,7 +284,7 @@ async function servislerEkrani() {
     }) : bosDurum("Servis bulunamadı."));
   }
   guncelle();
-  return h("div", {}, yeni, ciktiDugmeleri({ dosya: "servis_araclari",
+  return h("div", { class: "sayfa-ic" }, yeni, ciktiDugmeleri({ dosya: "servis_araclari",
     pdf: { yatay: true, altSol: "Servis Araçları Listesi", uret: async (c) => servislerPdf(c, await okulHam()) },
     xlsx: { uret: async (c) => servislerXlsx(c, await okulHam()) } }), aramaKutusu(durum.servis, (v) => { durum.servis = v; guncelle(); }, mb("okul_srv_ara_ph")), ozet, sonuc);
 }
@@ -339,7 +339,7 @@ async function puantajEkrani() {
   const etiketler = ayar.okul_puantaj_kademe_etiket || {};
   const sira = Array.isArray(ayar.okul_puantaj_kategori_sirasi) ? ayar.okul_puantaj_kategori_sirasi.map(String) : [];
   const sonuc = h("div");
-  const kap = h("div");
+  const kap = h("div", { class: "sayfa-ic" });
 
   function guncelle() {
     const ay = durum.puantajAy;

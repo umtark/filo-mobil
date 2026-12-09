@@ -163,6 +163,16 @@ export class Belge {
     return cikti;
   }
 
+  // Tek satıra sığmayan metni sonuna "…" koyarak kısaltır (masaüstündeki tek sayfalık listeler gibi).
+  kirp(metin, boyut, kalin, genislik) {
+    const f = kalin ? this.f.b : this.f.n;
+    const t = String(metin ?? "").replace(/\s+/g, " ").trim();
+    if (f.olc(t, boyut) <= genislik) return t;
+    let n = t.length;
+    while (n > 1 && f.olc(t.slice(0, n).trimEnd() + "…", boyut) > genislik) n--;
+    return t.slice(0, n).trimEnd() + "…";
+  }
+
   paragraf(metin, { boyut = 10, kalin = false, renk = "#000000", hiza = "sol", sonrasi = 6 } = {}) {
     const satirlar = this.satirlaraBol(metin, boyut, kalin, this.genislik);
     const aralik = boyut * 1.25;
@@ -206,7 +216,8 @@ export class Belge {
   // sutunlar: [{ b: başlık, g: sabit genişlik (mm) | a: esneklik ağırlığı, hiza: "sol"|"orta"|"sag" }]
   // hücre: metin | { m, renk, kalin, arka, hiza, boyut, span (yan hücreleri birleştirir), kenarRenk, kenarKalinlik, solKalin, altKalin }
   // zebra: ["#fff", "#f1f5f9"] (hücrede arka yoksa satır sırasına göre), baslikBoyut: başlık yazı boyutu, baslikYok: başlık satırı çizilmez
-  tablo({ sutunlar, satirlar, baslikArka = "#334155", baslikRenk = "#ffffff", boyut = 9, baslikBoyut = 0, genislikMm = 0, toplam = null, toplamArka = "#f1f5f9", hizala = "sol", ortala = true, zebra = null, baslikYok = false, grid = "#cbd5e1", padXmm = 1.6, padYmm = 1.2, cift = 1 }) {
+  // tekSayfa: tablo kalan sayfaya sığana kadar önce yazı küçülür, sonra satırlar tek satıra indirilip uzun metin "…" ile kısaltılır (masaüstü gibi)
+  tablo({ sutunlar, satirlar, baslikArka = "#334155", baslikRenk = "#ffffff", boyut = 9, baslikBoyut = 0, genislikMm = 0, toplam = null, toplamArka = "#f1f5f9", hizala = "sol", ortala = true, zebra = null, baslikYok = false, grid = "#cbd5e1", padXmm = 1.6, padYmm = 1.2, cift = 1, tekSayfa = false }) {
     const sayi = sutunlar.length;
     const toplamGenislik = genislikMm ? mm(genislikMm) : this.genislik;
     const sabit = sutunlar.reduce((t, c) => t + (c.g ? mm(c.g) : 0), 0);
@@ -215,9 +226,10 @@ export class Belge {
     const w = sutunlar.map((c) => (c.g ? mm(c.g) : kalan * (c.a || 1) / esnekToplam));
     const olcek = toplamGenislik / w.reduce((t, x) => t + x, 0);
     for (let i = 0; i < w.length; i++) w[i] *= olcek;
-    const padX = mm(padXmm), padY = mm(padYmm);
+    const padX = mm(padXmm);
+    let padY = mm(padYmm), tek = false;
     const x0 = hizala === "sol" ? this.kenar : this.kenar + (this.genislik - toplamGenislik) / 2;
-    const bBoyut = baslikBoyut || boyut;
+    let bBoyut = baslikBoyut || boyut;
     // Birleştirilen hücre ilk hücrenin üzerine yazılır; kapsadığı hücreler satırdan çıkarılır.
     const satirHazirla = (hucreler, baslikMi, sira = 0) => {
       const sonuc = [];
@@ -230,7 +242,9 @@ export class Belge {
         const kalin = baslikMi || Boolean(o.kalin);
         const yb = baslikMi ? bBoyut : o.boyut || boyut;
         const arka = baslikMi ? baslikArka : o.arka || (zebra && sira >= 0 ? zebra[sira % zebra.length] : null);
-        sonuc.push({ ...o, metin, kalin, arka, yb, kolon: i, w: genis, satirlar: this.satirlaraBol(metin, yb, kalin, genis - 2 * padX) });
+        let parcalar = this.satirlaraBol(metin, yb, kalin, genis - 2 * padX);
+        if (tek && parcalar.length > 1) parcalar = [this.kirp(metin, yb, kalin, genis - 2 * padX)];
+        sonuc.push({ ...o, metin, kalin, arka, yb, kolon: i, w: genis, satirlar: parcalar });
         i += kapsam - 1;
       }
       return sonuc;
@@ -260,9 +274,28 @@ export class Belge {
       }
       this.y += yk;
     };
-    const baslikSatiri = baslikYok ? null : satirHazirla(sutunlar.map((c) => c.b), true);
-    const govde = satirlar.map((r, i) => satirHazirla(r, false, i));
-    if (toplam) govde.push(satirHazirla(toplam.map((h) => (h !== null && typeof h === "object" ? { arka: toplamArka, ...h, kalin: true } : { m: h, arka: toplamArka, kalin: true })), false, -1));
+    const hazirla = () => {
+      const b = baslikYok ? null : satirHazirla(sutunlar.map((c) => c.b), true);
+      const g = satirlar.map((r, i) => satirHazirla(r, false, i));
+      if (toplam) g.push(satirHazirla(toplam.map((h) => (h !== null && typeof h === "object" ? { arka: toplamArka, ...h, kalin: true } : { m: h, arka: toplamArka, kalin: true })), false, -1));
+      return [b, g];
+    };
+    let [baslikSatiri, govde] = hazirla();
+    if (tekSayfa) {
+      const bosluk = this.altSinir - this.y - 6;
+      const sigiyor = () => (baslikSatiri ? yukseklik(baslikSatiri) : 0) + govde.reduce((t, r) => t + yukseklik(r), 0) <= bosluk;
+      if (!sigiyor()) {
+        const asil = boyut, asilBaslik = baslikBoyut || boyut;
+        const adaylar = [];
+        for (let b = asil; b >= 6.5; b -= 0.5) adaylar.push([b, false]);
+        for (let b = asil; b >= 6; b -= 0.5) adaylar.push([b, true]);
+        for (const [b, t] of adaylar) {
+          boyut = b; bBoyut = Math.min(b, asilBaslik); tek = t; padY = mm(t ? 0.6 : padYmm);
+          [baslikSatiri, govde] = hazirla();
+          if (sigiyor()) break;
+        }
+      }
+    }
     if (!this.sigar((baslikSatiri ? yukseklik(baslikSatiri) : 0) + (govde[0] ? yukseklik(govde[0]) : 0))) this.yeniSayfa();
     if (baslikSatiri) ciz(baslikSatiri, true);
     for (let i = 0; i < govde.length; i += cift) {   // cift: birlikte sayfalanacak satır sayısı (iki satırlı kayıtlar)
