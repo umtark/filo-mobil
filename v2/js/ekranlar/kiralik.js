@@ -107,7 +107,7 @@ function secimAlani(etiket, secenekler, deger, degisti) {
 export async function ciz(alt = "gider") {
   const yon = alt === "gelir" ? "gelir" : "gider";
   const { araclar, indeks } = await yukle();
-  const yaz = veri.yazabilir("arac");
+  const yaz = veri.yazabilir("kiralik");
   const firmalar = kh.firmalar(araclar, yon);
   if (durum.firma && !firmalar.includes(durum.firma)) durum.firma = "";
   const satirlar = kh.liste(araclar, indeks, yon, durum.ay, durum.firma || null);
@@ -308,7 +308,7 @@ async function detay(aracId) {
   const { araclar, indeks } = await yukle();
   const arac = araclar.find((a) => a.id === aracId);
   if (!arac) return bosDurum("Kayıt bulunamadı.");
-  const yaz = veri.yazabilir("arac"), ay = durum.ay, n = kh.gunSayisi(ay);
+  const yaz = veri.yazabilir("kiralik"), ay = durum.ay, n = kh.gunSayisi(ay);
   let p = kh.puantajHazirla(arac, indeks, ay);
   const hesap = () => kh.satir(arac, { ...indeks, [arac.id]: { ...(indeks[arac.id] || {}), [ay]: p } }, ay);
 

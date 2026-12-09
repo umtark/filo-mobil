@@ -16,7 +16,7 @@ export const MENU = [
   { id: "sirket_evrak", izin: "sirket_evrak", ikon: "sirket-evrak", metin: "menu_sirket_evrak" },
   { id: "fatura", izin: "fatura", ikon: "fatura", metin: "menu_fatura" },
   { id: "arac", izin: "arac", ikon: "arac", metin: "menu_arac" },
-  { id: "kiralik", izin: "arac", ikon: "kiralik", metin: "menu_kiralik" },   // masaüstünde de Araç Yönetimi yetkisine bağlıdır
+  { id: "kiralik", izin: "kiralik", ikon: "kiralik", metin: "menu_kiralik" },
   { id: "esnaf", izin: "esnaf", ikon: "esnaf", metin: "menu_esnaf" },
   { id: "petrol", izin: "petrol", ikon: "akaryakit", metin: "menu_petrol" },
   { id: "ic_hizmet", izin: "ic_hizmet", ikon: "ic-hizmet", metin: "menu_ic_hizmet" },

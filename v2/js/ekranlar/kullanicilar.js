@@ -9,13 +9,13 @@ import { uyeLisansAc } from "./yonetim.js";
 import { baslik, duz } from "../metin.js";
 
 const IZINLER = [
-  ["dashboard", baslik("menu_dashboard")], ["okul", baslik("menu_okul_servis")], ["sirket_evrak", baslik("menu_sirket_evrak")], ["fatura", baslik("menu_fatura")], ["arac", baslik("menu_arac")],
+  ["dashboard", baslik("menu_dashboard")], ["okul", baslik("menu_okul_servis")], ["sirket_evrak", baslik("menu_sirket_evrak")], ["fatura", baslik("menu_fatura")], ["arac", baslik("menu_arac")], ["kiralik", baslik("menu_kiralik")],
   ["esnaf", baslik("menu_esnaf")], ["petrol", baslik("menu_petrol")], ["ic_hizmet", baslik("menu_ic_hizmet")], ["ayarlar", baslik("menu_ayarlar")],
 ];
 const ETIKET = Object.fromEntries(IZINLER);
 // "sahip" yalnızca sistemdeki ad; ekranda "Üst Yönetici" görünür. Muhasebeci ve Şoför ünvandır (yetki izinlerle belirlenir).
 const ROL = { sahip: "Üst Yönetici", yonetici: "Yönetici", kullanici: "Personel", muhasebeci: "Muhasebeci", sofor: "Şoför" };
-const MUHASEBECI_IZIN = ["dashboard", "okul", "sirket_evrak", "fatura", "arac", "esnaf", "petrol", "ic_hizmet"];   // Ayarlar dışında hepsi
+const MUHASEBECI_IZIN = ["dashboard", "okul", "sirket_evrak", "fatura", "arac", "kiralik", "esnaf", "petrol", "ic_hizmet"];   // Ayarlar dışında hepsi
 
 const ben = () => veri.baglam.uye;
 const sahipMi = () => ben().rol === "sahip";
