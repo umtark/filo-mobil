@@ -57,6 +57,17 @@ export function servisKullanmayanListesi(satirlar) {
     .sort((a, b) => sirala(a.ad, b.ad));
 }
 
+export function servisOgrencileri(satirlar, plaka) {
+  const hedefPlaka = String(plaka || "").trim();
+  return satirlar
+    .filter((o) => !String(o.id).startsWith("srv_") && !o.servis_kullanmiyor && String(o.servis_plaka || "").trim() === hedefPlaka)
+    .sort((a, b) => {
+      const siraA = a.servis_sira == null || a.servis_sira === "" ? 999999 : sayi(a.servis_sira);
+      const siraB = b.servis_sira == null || b.servis_sira === "" ? 999999 : sayi(b.servis_sira);
+      return siraA - siraB || sirala(a.ad_soyad || "", b.ad_soyad || "");
+    });
+}
+
 // Servisler sekmesi: id'si "srv_" ile başlayan araç kayıtları; her servisteki öğrenci sayısı plakadan hesaplanır.
 export function servisListesi(satirlar) {
   const adet = new Map();

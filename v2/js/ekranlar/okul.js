@@ -4,7 +4,7 @@ import * as veri from "../veri.js";
 import * as api from "../api.js";
 import * as dn from "../donem.js";
 import { goruntule, indir } from "../dosya.js";
-import { okulToplam, yontemToplami, tahsilatSirasi } from "../hesap.js";
+import { okulToplam, yontemToplami, tahsilatSirasi, servisOgrencileri } from "../hesap.js";
 import { animasyon } from "../lottie.js";
 import { duz, doldur, metin, baslik as mb, etiket as me } from "../metin.js";
 import { para, paraKesin, sayi, sayiYaz, tarihYaz, tarihCoz, ayAdi, ayAnahtari, ayEkle, eslesir, aramaEslesir, aramaHazirla, sirala, isoTarih, bugun, telefonTemizle } from "../bicim.js";
@@ -290,15 +290,29 @@ async function servislerEkrani() {
 }
 
 async function servisDetay(id) {
-  const s = (await veri.okulServisler()).find((x) => x.id === id);
+  const [servisler, ham] = await Promise.all([veri.okulServisler(), okulHam()]);
+  const s = servisler.find((x) => x.id === id);
   if (!s) return bosDurum("Servis bulunamadı.");
   const temiz = telefonTemizle(s.tel);
+  const ogrenciler = servisOgrencileri(ham, s.plaka);
   return h("div", { class: "sayfa" },
     kart(h("p", { class: "soluk" }, [s.tip, s.sahip].filter(Boolean).join(" · ")), h("p", { class: "buyuk-sayi baslik" }, s.plaka),
       h("div", { class: "bilgi-grid" }, bilgiSatiri(mb("okul_srv_col_sayi"), String(s.ogrenci)), bilgiSatiri(mb("okul_srv_col_ucret"), s.ucret ? para(s.ucret) : ""), bilgiSatiri(mb("okul_srv_col_guzergah"), s.guzergah))),
     s.sofor && kart(h("h3", {}, mb("okul_srv_col_sofor")), h("div", { class: "telefon" },
       h("span", { class: "satir-metin" }, h("span", { class: "satir-baslik" }, s.sofor), h("span", { class: "satir-alt" }, s.tel)),
       temiz && h("a", { class: "ikon-dugme dolu", href: "tel:" + temiz, "aria-label": "Şoförü ara" }, ikon("telefon", 20)))),
+    kart(h("h3", {}, `Öğrenciler (${ogrenciler.length})`),
+      ogrenciler.length
+        ? h("div", { class: "liste" }, ogrenciler.map((o) => {
+          const adres = String(o.adres || "").replace(/\s+/g, " ").trim();
+          return satir({
+            baslik: o.ad_soyad || "Öğrenci",
+            alt: [o.sinif || "—", adres || "—"].join(" · "),
+            onclick: () => ogrenciAc(o.id, o.ad_soyad || "Öğrenci"),
+            kayit: `okul_ogrenciler/${o.id}`,
+          });
+        }))
+        : bosDurum("Bu servise atanmış öğrenci yok.")),
     kart(h("h3", {}, "Belgeler"), s.belgeler.length
       ? h("div", { class: "liste" }, s.belgeler.map((b) => satir({ baslik: b.ad, alt: `Bitiş: ${tarihYaz(b.son)}`, sag: kalanYaz(b.gun), ton: belgeTonu(b.seviye) })))
       : bosDurum("Belge tarihi girilmemiş.")),
