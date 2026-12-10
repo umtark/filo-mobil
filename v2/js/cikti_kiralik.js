@@ -40,7 +40,14 @@ export function kiralikPdf(ctx, { ay, yon, satirlar }) {
   const gunler = Array.from({ length: n }, (_, i) => i + 1);
   const sutunlar = [{ b: "", g: 46, hiza: "sol" }, { b: "", g: 17 }, ...gunler.map(() => ({ b: "", g: 4.9 })), { b: "", g: 11 }, { b: "", g: 24 }, { b: "", g: 28, hiza: "sag" }];
   const baslikHucre = (m, arka = "#334155", renk = "#ffffff") => ({ m, arka, renk, kalin: true });
-  for (const { firma, satirlar: grup } of gruplar(satirlar)) {
+  const kutuArka = yon === "gider" ? "#dc2626" : "#548235";
+  const genelKutu = () => b.tablo({
+    boyut: 11, baslikYok: true, genislikMm: 70, hizala: "sag", sutunlar: [{ b: "", g: 70, hiza: "orta" }],
+    satirlar: [[{ m: AYLIK_TOPLAM[yon], arka: kutuArka, renk: "#ffffff", kalin: true, boyut: 9 }], [{ m: tl(kh.ozet(satirlar).tutar), arka: kutuArka, renk: "#ffffff", kalin: true, boyut: 14 }]],
+  });
+  let kutuYerlesti = false;
+  const tumGruplar = gruplar(satirlar);
+  for (const [sira, { firma, satirlar: grup }] of tumGruplar.entries()) {
     b.baslik(tabloBasligi(ay, firma), 13);
     const baslikSatiri = [baslikHucre("TARİH / ARAÇ"), baslikHucre("PLAKA"), ...gunler.map((g) => (kh.haftaSonuMu(ay, g) ? baslikHucre(String(g), TURUNCU, "#0f172a") : baslikHucre(String(g)))),
       baslikHucre("SEFER"), baslikHucre("FİYAT"), baslikHucre(GEREKLI_SUTUN[yon])];
@@ -53,22 +60,27 @@ export function kiralikPdf(ctx, { ay, yon, satirlar }) {
       toplam: ["TOPLAM", "", ...gunler.map(() => ""), String(o.sefer), "", tl(o.tutar)], toplamArka: "#e2e8f0",
     });
     if (o.kdv > 0) {
+      // Son grupta genel toplam kutusu KDV özetiyle aynı satıra konur; ayrı satır olunca sayfayı taşırıp ikinci sayfaya düşüyordu
+      const yanyana = sira === tumGruplar.length - 1;
+      if (yanyana) b.kosulluSayfaSonu(24);
+      const ustY = b.y;
       b.tablo({
         boyut: 8.5, baslikArka: "#334155", genislikMm: 160, hizala: "sol",
         sutunlar: [{ b: "Matrah", hiza: "sag" }, { b: "KDV", hiza: "sag" }, { b: "Tevkifat", hiza: "sag" }, { b: AYLIK_TOPLAM[yon], hiza: "sag" }],
         satirlar: [[tl(o.matrah), tl(o.kdv), tl(o.tevkifat), tl(o.tutar)]],
       });
+      if (yanyana) {
+        const altY = b.y;
+        b.y = ustY;
+        genelKutu();
+        b.y = Math.max(b.y, altY);
+        kutuYerlesti = true;
+      }
     }
     for (const m of notlar(grup)) b.paragraf(m, { boyut: 9, renk: "#334155", sonrasi: 2 });
     b.bosluk(10);
   }
-  {
-    const kutuArka = yon === "gider" ? "#dc2626" : "#548235";
-    b.tablo({
-      boyut: 11, baslikYok: true, genislikMm: 70, hizala: "sag", sutunlar: [{ b: "", g: 70, hiza: "orta" }],
-      satirlar: [[{ m: AYLIK_TOPLAM[yon], arka: kutuArka, renk: "#ffffff", kalin: true, boyut: 9 }], [{ m: tl(kh.ozet(satirlar).tutar), arka: kutuArka, renk: "#ffffff", kalin: true, boyut: 14 }]],
-    });
-  }
+  if (!kutuYerlesti) genelKutu();
 }
 
 // Uygulamadaki hesapla() ile aynı adım adım yuvarlama.

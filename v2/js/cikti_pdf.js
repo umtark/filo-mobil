@@ -228,7 +228,7 @@ export class Belge {
     for (let i = 0; i < w.length; i++) w[i] *= olcek;
     const padX = mm(padXmm);
     let padY = mm(padYmm), tek = false;
-    const x0 = hizala === "sol" ? this.kenar : this.kenar + (this.genislik - toplamGenislik) / 2;
+    const x0 = hizala === "sol" ? this.kenar : hizala === "sag" ? this.kenar + this.genislik - toplamGenislik : this.kenar + (this.genislik - toplamGenislik) / 2;
     let bBoyut = baslikBoyut || boyut;
     // Birleştirilen hücre ilk hücrenin üzerine yazılır; kapsadığı hücreler satırdan çıkarılır.
     const satirHazirla = (hucreler, baslikMi, sira = 0) => {
