@@ -113,6 +113,27 @@ export async function faturaFormu(id, { detaydan = false } = {}) {
 const BELGE_ALANLARI = [["muayene_tarihi", me("muayene_bitis_lbl")], ["trafik_tarihi", me("trafik_bitis_lbl")], ["kasko_tarihi", me("kasko_bitis_lbl")], ["koltuk_sigortasi", me("koltuk_sigortasi_lbl")],
   ["guzergah_tarihi", me("guzergah_tarihi_lbl")], ["yag_bakim_tarihi", me("yag_bakim_lbl")], ["genel_bakim_tarihi", me("genel_bakim_lbl")]];
 
+// Masaüstündeki "Ek Şoförler" listesi (vardiya/hat bazlı): her satır { sofor, tel, not }; adı boş satırlar kaydedilmez.
+function ekSoforAlani(mevcut) {
+  const satirlar = (Array.isArray(mevcut) ? mevcut : []).map((e) => ({ ...e }));
+  const kap = h("div", { class: "alan" });
+  const ciz = () => {
+    const girdi = (s, ad, etiket, tur = "text") => {
+      const g = h("input", { class: "girdi", type: tur, maxlength: "200", autocomplete: "off", "aria-label": etiket, placeholder: etiket, value: String(s[ad] || "") });
+      g.addEventListener("input", () => { s[ad] = g.value; });
+      return g;
+    };
+    kap.replaceChildren(h("span", {}, me("ek_soforler_lbl")),
+      ...satirlar.map((s, i) => h("div", { class: "form" },
+        girdi(s, "sofor", "Şoför adı"),
+        h("div", { class: "iki-sutun" }, girdi(s, "tel", "Telefon", "tel"), girdi(s, "not", "Not (vardiya/hat)")),
+        h("button", { class: "dugme tehlike kucuk", type: "button", onclick: () => { satirlar.splice(i, 1); ciz(); } }, "Kaldır"))),
+      h("button", { class: "dugme ikincil kucuk", type: "button", onclick: () => { satirlar.push({ sofor: "", tel: "", not: "" }); ciz(); } }, "Ek şoför ekle"));
+  };
+  ciz();
+  return { kok: kap, oku: () => satirlar.map((s) => ({ ...s, sofor: String(s.sofor || "").trim(), tel: String(s.tel || "").trim(), not: String(s.not || "").trim() })).filter((s) => s.sofor), bos: () => false };
+}
+
 export async function aracFormu(id, { detaydan = false } = {}) {
   const k = id ? await veri.hamKayit("araclar", id) : null;
   const tumu = await veri.araclar();
@@ -121,10 +142,11 @@ export async function aracFormu(id, { detaydan = false } = {}) {
     { ad: "firma", etiket: me("firma_sahibi_lbl"), liste: tekil(tumu.map((a) => a.firma)) },
     { yan: [{ ad: "marka", etiket: me("marka_lbl") }, { ad: "model", etiket: me("model_lbl") }] },
     { yan: [{ ad: "yil", etiket: me("model_yili_lbl"), uzunluk: 4 }, { ad: "km", etiket: me("hr_km"), uzunluk: 12 }] },
-    { yan: [{ ad: "yakit", etiket: me("yakit_tipi_lbl"), tur: "secim", secenekler: ["Dizel", "Benzin", "LPG", "Elektrik", "Hibrit"] }, { ad: "vites", etiket: me("vites_tipi_lbl"), tur: "secim", secenekler: ["Manuel", "Otomatik", "Yarı Otomatik"] }] },
+    { yan: [{ ad: "yakit", etiket: me("yakit_tipi_lbl"), tur: "secim", secenekler: ["Dizel", "Benzin", "Benzin & LPG", "LPG", "Elektrik", "Hibrit"] }, { ad: "vites", etiket: me("vites_tipi_lbl"), tur: "secim", secenekler: ["Manuel", "Otomatik", "Yarı Otomatik"] }] },
     { yan: [{ ad: "utts", etiket: me("utts_durumu_lbl"), tur: "secim", secenekler: ["Var", "Yok"], bos: false }, { ad: "hgs", etiket: me("hgs_durumu_lbl"), tur: "secim", secenekler: ["Var", "Yok"], bos: false }] },
     { ad: "sofor", etiket: me("sofor_lbl") },
     { ad: "sofor_tel", etiket: me("sofor_tel_lbl"), tur: "tel" },
+    { ad: "ek_soforler", etiket: me("ek_soforler_lbl"), tur: "ozel", kur: (ilk) => ekSoforAlani(ilk) },
     { ad: "kurum", etiket: me("kurum_lbl") },
     { yan: [{ ad: "vergi_no", etiket: me("vergi_tc_lbl") }, { ad: "ruhsat_no", etiket: me("ruhsat_belge_no_lbl") }] },
     { ad: "sasi", etiket: mb("hr_sasi"), buyuk: true },
