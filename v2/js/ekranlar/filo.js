@@ -1,10 +1,10 @@
 // Araç Yönetimi (belge bitişleri, bakım) ve İç Hizmetler ekranları. Bu ilk sürümde yalnızca görüntüleme.
-import { h, kart, satir, bilgiSatiri, cipler, segment, aramaKutusu, ayCubugu, sayfalamali, bosDurum, detayAc, detayYenile, ikon, yukleniyor, hataGoster, toast } from "../ui.js";
+import { h, kart, satir, bilgiSatiri, cipler, segment, aramaKutusu, ayCubugu, sayfalamali, bosDurum, detayAc, detayYenile, ikon, yukleniyor, hataGoster, toast, panelAc } from "../ui.js";
 import * as veri from "../veri.js";
 import * as api from "../api.js";
 import { goruntule } from "../dosya.js";
 import { aylaraGore } from "../hesap.js";
-import { ekleDugmesi, islemDugmeleri } from "../form.js";
+import { ekleDugmesi, islemDugmeleri, formAc, onayAc } from "../form.js";
 import * as duz from "../duzenle.js";
 import { iceAktarDugmesi } from "../ice_aktar.js";
 import { ciktiDugmeleri } from "../cikti.js";
@@ -167,11 +167,32 @@ function evrakKarti(a, tur) {
       kap.replaceChildren(...ust(), dosyalar.length
         ? h("div", { class: "liste" }, dosyalar.map((d) => satir({
           baslik: d.ad, alt: [d.boyut ? boyutYaz(d.boyut) : "", d.tarih ? tarihYaz(tarihCoz(String(d.tarih).slice(0, 10))) : ""].filter(Boolean).join(" · "),
-          onclick: (e) => goruntule(e.currentTarget, () => api.aracEvrakIndir(veri.baglam.isletme, a.id, tur, d.ad), d.ad),
+          onclick: yaz ? () => islemPaneli(d) : (e) => goruntule(e.currentTarget, blobAl(d), d.ad),
         })))
         : bosDurum(mb("hic_evrak_yok_uyari")));
     }, (e) => kap.replaceChildren(...ust(), hataGoster(e, () => yukle(true))));
   };
+  const blobAl = (d) => () => api.aracEvrakIndir(veri.baglam.isletme, a.id, tur, d.ad);
+  // Yazma yetkisi olana: görüntüle, yeniden adlandır, sil. Dosya Drive'da değişir; masaüstü senkronla aynısını yapar.
+  function islemPaneli(d) {
+    const panel = panelAc(d.ad, h("div", { class: "form" },
+      h("button", { class: "dugme birincil genis", type: "button", onclick: (e) => goruntule(e.currentTarget, blobAl(d), d.ad) }, ikon("goz", 18), "Görüntüle"),
+      h("button", { class: "dugme ikincil genis", type: "button", onclick: () => { panel.kapat(); adlandir(d); } }, "Yeniden adlandır"),
+      h("button", { class: "dugme tehlike genis", type: "button", onclick: () => { panel.kapat(); sil(d); } }, "Sil")));
+  }
+  function adlandir(d) {
+    const nokta = d.ad.lastIndexOf(".");
+    formAc({
+      baslik: "Evrakı yeniden adlandır", deger: { ad: nokta > 0 ? d.ad.slice(0, nokta) : d.ad },
+      alanlar: [{ ad: "ad", etiket: "Dosya adı", zorunlu: true, uzunluk: 80, ipucu: nokta > 0 ? `Uzantı (${d.ad.slice(nokta)}) korunur.` : undefined }],
+      kaydet: async (g) => { await api.aracEvrakAdlandir(veri.baglam.isletme, a.id, tur, d.ad, g.ad); yukle(true); },
+    });
+  }
+  async function sil(d) {
+    if (!(await onayAc("Evrak silinsin mi?", `"${d.ad}" Drive çöpüne alınır; masaüstündeki kopyası da Yedek klasörüne taşınır.`))) return;
+    try { await api.aracEvrakSil(veri.baglam.isletme, a.id, tur, d.ad); toast("Evrak silindi"); yukle(true); }
+    catch (e) { toast(e.message || "Silinemedi", "hata"); }
+  }
   yukle();
   return kap;
 }
