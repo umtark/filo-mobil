@@ -24,12 +24,13 @@ import { MENU, ALT_CUBUK_SIRASI } from "./menu.js";
 import * as profil from "./profil.js";
 import { metin, duz } from "./metin.js";
 import { kurulumIpucu } from "./kurulum.js";
+import { tercihYedekle } from "./yedek.js";
 
 const kok = document.getElementById("uygulama");
 const HATIRLA_ANAHTARI = "filo2.hatirla";
 const KULLANICI_ANAHTARI = "filo2.kullanici";
 const depoOku = (a) => { try { return localStorage.getItem(a) || ""; } catch { return ""; } };
-const depoYaz = (a, d) => { try { if (d) localStorage.setItem(a, d); else localStorage.removeItem(a); } catch { /* depolama kapalı */ } };
+const depoYaz = (a, d) => { try { if (d) localStorage.setItem(a, d); else localStorage.removeItem(a); tercihYedekle(); } catch { /* depolama kapalı */ } };
 
 // Masaüstündeki yan menüyle aynı modüller (menu.js) + yalnızca platform yöneticisine görünen Yönetim. Ayarlar herkese açık:
 // mobilde hesap, lisans ve çıkış bilgisi içerir (masaüstündeki gibi yetkiye bağlı bir ayar sayfası yoktur).

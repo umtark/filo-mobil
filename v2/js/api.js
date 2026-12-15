@@ -1,4 +1,5 @@
 // Supabase ile konuşan tek katman: giriş (GoTrue) ve tablo/fonksiyon çağrıları (PostgREST). Kütüphane yok, derleme yok.
+import { oturumYedekle } from "./yedek.js";   // ilk içe aktarma: localStorage silinmişse oturum çerez yedeğinden geri yüklenir (aşağıdaki okumadan önce)
 import { SUPABASE_URL, ANON_KEY } from "./config.js";
 import { kullaniciAdindanEposta } from "./kimlik.js";
 import { duz } from "./metin.js";
@@ -29,6 +30,7 @@ function oturumKaydet(o) {
   diger.removeItem(ANAHTAR);
   if (o) hedef.setItem(ANAHTAR, JSON.stringify({ access_token: o.access_token, refresh_token: o.refresh_token, expires_at: o.expires_at, user: { id: o.user.id, email: o.user.email } }));
   else hedef.removeItem(ANAHTAR);
+  oturumYedekle(o, kalici);
 }
 
 function hataMetni(cevap, govde) {

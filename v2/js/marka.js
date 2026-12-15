@@ -5,6 +5,7 @@ import * as api from "./api.js";
 import { VARSAYILAN_SIRKET, ALT_ALAN_KOKU } from "./config.js";
 import { markaNormalle, VARSAYILAN_MARKA } from "./marka_normal.js";
 import { sirketKodunuBul, sirketKodunuNormalle } from "./kimlik.js";
+import { tercihYedekle } from "./yedek.js";
 
 const MARKA_ANAHTARI = "filo2.marka.";
 const SIRKET_ANAHTARI = "filo2.sirket";
@@ -57,5 +58,5 @@ export async function sirketBilgisiYukle(kod) {
 // Başarılı girişten sonra: kod cihazda saklanır, bir sonraki açılışta yazmak gerekmez.
 export function sirketKaydet(kod) {
   const k = sirketKodunuNormalle(kod);
-  if (k) { durum.kod = k; yaz(SIRKET_ANAHTARI, k); }
+  if (k) { durum.kod = k; yaz(SIRKET_ANAHTARI, k); tercihYedekle(); }
 }

@@ -23,8 +23,10 @@ function pdfKutuphanesi() {
 function turBul(blob, ad) {
   const uzanti = String(ad || "").split(".").pop().toLowerCase();
   const tur = String(blob.type || "");
-  if (tur === "application/pdf" || uzanti === "pdf") return "pdf";
-  if (tur.startsWith("image/") || RESIM.includes(uzanti)) return "resim";
+  if (tur === "application/pdf") return "pdf";
+  if (tur.startsWith("image/")) return "resim";
+  if (uzanti === "pdf") return "pdf";
+  if (RESIM.includes(uzanti)) return "resim";
   if (tur.startsWith("text/") || uzanti === "txt") return "metin";
   return null;
 }
