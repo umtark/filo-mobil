@@ -41,7 +41,9 @@ export function blobIndir(blob, ad) {
 export function goruntule(dugme, blobAl, ad) {
   return dugmeIsi(dugme, "Açılıyor", async () => {
     try {
-      const blob = await icerikTuru(turlu(await blobAl(), ad));
+      const ham = await blobAl();
+      if (!ham.size) throw new Error("Bu dosya boş (0 KB). Dosyayı yeniden yükleyin.");
+      const blob = await icerikTuru(turlu(ham, ad));
       if (!goruntuleyiciAc(blob, ad, () => blobIndir(blob, ad))) { toast("Bu dosya türü uygulamada gösterilemiyor; indiriliyor"); blobIndir(blob, ad); }
     } catch (e) { toast(e.message || "Dosya açılamadı", "hata"); }
   });
