@@ -47,8 +47,9 @@ function formPaneli(uye, yenile) {
   const bildirim = animOnay({ etiket: "Bildirim al", isaretli: bildirimIlk });
   const bildirimAlani = h("div", {}, bildirim, h("p", { class: "ipucu" }, "Açıksa bu kişi, yetkisi olduğu modüllerde başkalarının yaptığı işlemlerin bildirimini alır."));
   // Şoför: mobil uygulamada yalnızca Şoför sekmesini görür (sekme izni gerekmez); konum paylaşımı uygulama açılır açılmaz otomatik başlar. Üst yönetici ve yönetici konumunu haritada izler.
-  const harita = tipIlk === "sofor" && h("button", { class: "dugme ikincil genis", type: "button", onclick: () => { panel.kapat(); detayAc(`${uye.ad} · Konum`, () => soforHaritasi(uye.ad)); } }, "Konumunu haritada gör");
-  const soforAlani = h("div", {}, h("p", { class: "ipucu" }, "Şoför hesabı yalnızca Şoför ekranını görür. Konum, uygulama açıkken yaklaşık 3 dakikada bir otomatik gönderilir; yalnızca yöneticiler görür. Şoförü işe alırken konum paylaşımı için yazılı onayını almayı unutmayın."), harita);
+  // Konum paylaşımı: her üye için uygulama açılır açılmaz otomatik başlar; konumları yalnızca sahip haritada görür.
+  const konumDugmesi = !yeni && sahipMi() && h("button", { class: "dugme ikincil genis", type: "button", onclick: () => { panel.kapat(); detayAc(`${uye.ad} · Konum`, () => soforHaritasi(uye.ad)); } }, "Konumunu haritada gör");
+  const soforAlani = h("div", {}, h("p", { class: "ipucu" }, "Şoför hesabı yalnızca Şoför ekranını görür. Çalışanlar konumunu uygulama açıkken yaklaşık 3 dakikada bir otomatik gönderir; konumu yalnızca sahip görür. Konum paylaşımı için çalışanın yazılı onayını almayı unutmayın."));
   // Maaş ve izin: gerçek verilerle yönetici doldurur; çalışan kendi kaydını (Ayarlar > Hesap üzerinden) salt okunur görür.
   const personelDugmesi = !yeni && h("button", { class: "dugme ikincil genis", type: "button", onclick: () => { panel.kapat(); detayAc(`${uye.ad} · Maaş ve İzin`, () => personel.yoneticiPaneli(uye.ad)); } }, "Maaş ve İzin");
   // Platform yöneticisi: Yönetim > Şirketler > Kullanıcılar yolundaki lisans ekranına (süre ver / kapat) doğrudan geçer.
@@ -97,7 +98,7 @@ function formPaneli(uye, yenile) {
   } },
     h("label", { class: "alan" }, h("span", {}, "Kullanıcı adı"), ad),
     h("label", { class: "alan" }, h("span", {}, "Şifre"), parolaAlani(parola)),
-    tipAlani, soforAlani, izinAlani, bildirimAlani, personelDugmesi, lisansDugmesi, mesaj, kaydet, sil);
+    tipAlani, soforAlani, izinAlani, bildirimAlani, konumDugmesi, personelDugmesi, lisansDugmesi, mesaj, kaydet, sil);
   const panel = panelAc(yeni ? duz("kullanici_yeni_ekle") : uye.ad, form);
 }
 
@@ -231,7 +232,7 @@ export async function ciz() {
   };
   kap.append(...[
     kart(h("button", { class: "dugme ekle genis", onclick: () => formPaneli(null, yenile) }, ikon("arti", 18), duz("kullanici_ekle"))),
-    kart(h("button", { class: "dugme ikincil genis", onclick: () => detayAc("Şoför konumları", () => tumSoforHaritasi()) }, "Şoförleri haritada gör")),
+    sahipMi() && kart(h("button", { class: "dugme ikincil genis", onclick: () => detayAc("Kullanıcı konumları", () => tumSoforHaritasi()) }, "Kullanıcıları haritada gör")),
     nabizVar && kart(h("p", { class: "kart-etiket" }, "Çevrimiçi"), h("p", { class: "buyuk-sayi yesil" }, `${liste.filter(cevrimiciMi).length} / ${liste.length}`),
       h("p", { class: "soluk" }, `Masaüstü ${liste.filter(masaustuAcik).length} · Mobil ${liste.filter(mobilAcik).length}`)),
     liste.length

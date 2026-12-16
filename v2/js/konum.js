@@ -1,4 +1,5 @@
 // Şoför konum paylaşımı: uygulama açıldığında otomatik başlar, yaklaşık 3 dakikada bir konumu sunucuya gönderir (konum_yaz).
+// Her üye paylaşır; konumları yalnızca sahip görür.
 // Web uygulaması arka planda konum alamaz: paylaşım uygulama açık ve ekran yanıkken sürer.
 import * as api from "./api.js";
 import * as veri from "./veri.js";
@@ -62,9 +63,9 @@ export async function bitir() {
   yay();
 }
 
-// Uygulama her açıldığında (kabuk kurulduğunda) şoför hesabı için paylaşım otomatik başlar; zaten açıksa dokunulmaz.
+// Uygulama her açıldığında (kabuk kurulduğunda) her üye için paylaşım otomatik başlar; zaten açıksa dokunulmaz. Konumları yalnızca sahip görür.
 export function surdur() {
-  if (!veri.baglam.uye || !veri.baglam.uye.sofor || durum.acik || !konumDestegi()) return;
+  if (!veri.baglam.uye || veri.baglam.platform || durum.acik || !konumDestegi()) return;
   baslat();
 }
 

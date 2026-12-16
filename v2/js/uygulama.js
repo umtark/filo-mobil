@@ -207,7 +207,7 @@ function kabuk() {
   cekmeceKapat(false);
   kabukAcik = true;
   durumAcik = false;
-  konum.surdur();   // şoför: mesai açıkken uygulama yenilenmişse paylaşım kaldığı yerden sürer
+  konum.surdur();   // her üye: uygulama yenilenmişse ya da yeniden açılmışsa paylaşım kaldığı yerden sürer
   acilisKaydi();
   if (yoneticiMi()) kullanicilar.cevrimiciYukle();   // menüdeki çevrimiçi listesi, menü açılmadan önce hazırlanır
   const sekmeler = SEKMELER.filter((s) => s.goster());

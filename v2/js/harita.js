@@ -114,17 +114,17 @@ export function tumSoforHaritasi() {
       let liste;
       try { liste = (await api.rpc("konum_son_listesi", { p_isletme: veri.baglam.isletme })) || []; }
       catch (e) {
-        if (e.durum === 404) throw new Error("Konum özelliği sunucuda kurulu değil (sofor_konum.sql uygulanmalı).");
+        if (e.durum === 404) throw new Error("Konum özelliği sunucuda kurulu değil (sofor_konum.sql ve konum_herkes.sql uygulanmalı).");
         throw e;
       }
-      if (!liste.length) { durumYaz("Henüz şoför tanımlı değil. Kullanıcılar > bir kullanıcıyı açıp türünü \"Şoför\" yapın."); return; }
+      if (!liste.length) { durumYaz("Henüz kullanıcı yok."); return; }
       const konumlu = liste.filter((x) => x.enlem != null);
       for (const s of konumlu) {
         const nokta = [s.enlem, s.boylam], m = isaretciler.get(s.ad);
         if (m) { m.setLatLng(nokta); m.setIcon(isaret(L, s.ad, s.mesai)); } else isaretciler.set(s.ad, L.marker(nokta, { icon: isaret(L, s.ad, s.mesai) }).addTo(harita));
       }
       const canli = konumlu.filter((x) => x.mesai).length;
-      durumYaz(`${liste.length} şoför · ${canli} mesaide${liste.length - konumlu.length ? ` · ${liste.length - konumlu.length} kişi henüz konum paylaşmadı` : ""}`);
+      durumYaz(`${liste.length} kullanıcı · ${canli} konum paylaşıyor${liste.length - konumlu.length ? ` · ${liste.length - konumlu.length} kişi henüz konum paylaşmadı` : ""}`);
       if (ilk && konumlu.length) {
         ilk = false;
         if (konumlu.length === 1) harita.setView([konumlu[0].enlem, konumlu[0].boylam], 15);
