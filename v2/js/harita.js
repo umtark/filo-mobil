@@ -85,7 +85,11 @@ async function maplibreSahne(alan) {
       harita.once("style.load", () => { clearTimeout(sure); coz(); });
     });
   } catch (e) { harita.remove(); throw e; }
-  setTimeout(() => harita.resize(), 250);
+  // Kaynak bilgisi (lisans gereği durmalı) yalnızca "i" simgesi olarak görünür; dokununca açılır. MapLibre yeniden boyutlanma/yüklenmede açtığı için sonra da kapatılır.
+  const kaynakKapat = () => { const k = alan.querySelector(".maplibregl-ctrl-attrib"); if (k) { k.removeAttribute("open"); k.classList.remove("maplibregl-compact-show"); } };
+  kaynakKapat();
+  setTimeout(() => { harita.resize(); kaynakKapat(); }, 250);
+  harita.once("load", kaynakKapat);
   const ll = ([enlem, boylam]) => [boylam, enlem];
   const etiket = (ad, canli) => h("div", { class: `konum-isaret g${canli ? " canli" : ""}` }, h("span", {}, String(ad)), h("i", {}));
   let sayac = 0;
