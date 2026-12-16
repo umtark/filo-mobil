@@ -123,6 +123,7 @@ async function maplibreSahne(alan) {
 
 // Ortak iskelet: üstte durum satırı, altta harita. kur(sahne, durumYaz) harita hazır olunca çalışır ve yenileme fonksiyonu döndürür.
 function haritaEkrani(ustOgeler, kur) {
+  if (!veri.baglam.uye || veri.baglam.uye.rol !== "sahip") return h("div", { class: "sayfa" }, h("p", { class: "soluk" }, "Konum haritasını yalnızca sahip görebilir."));
   const durum = h("p", { class: "soluk harita-durum" }, "Harita yükleniyor");
   const alan = h("div", { class: "harita-alan", role: "application", "aria-label": "Konum haritası" });
   const kap = h("div", { class: "sayfa harita-sayfa" }, ...ustOgeler, durum, alan);
