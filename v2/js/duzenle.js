@@ -557,12 +557,16 @@ const yerelIso = (d = new Date()) => { const p = (n) => String(n).padStart(2, "0
 export async function evrakYukle() {
   const tumu = await veri.sirketEvraklari();
   let secili = null;
-  const girdi = h("input", { type: "file", class: "girdi", accept: ".pdf,.jpg,.jpeg,.png,.heic,.doc,.docx,.xls,.xlsx,.txt,.csv", "aria-label": "Dosya" });
-  girdi.addEventListener("change", () => { secili = girdi.files[0] || null; });
+  // Uzantı listesi (accept=".pdf,...") Android'de galeri/son dosyalar görünümünü gizliyor; bu yüzden dosya girdisi kısıtsız, galeri girdisi ise image/* ile açılır.
+  const girdi = h("input", { type: "file", class: "girdi", "aria-label": "Dosya seç" });
+  const galeri = h("input", { type: "file", class: "girdi", accept: "image/*", "aria-label": "Galeriden seç" });
+  const sec = (bu, oteki) => () => { secili = bu.files[0] || null; if (secili) oteki.value = ""; };
+  girdi.addEventListener("change", sec(girdi, galeri));
+  galeri.addEventListener("change", sec(galeri, girdi));
   formAc({
     baslik: mb("qpushbutton_evrak_yukle"), kaydetEtiket: "Yükle",
     alanlar: [
-      { ad: "dosya", etiket: "Dosya", zorunlu: true, tur: "ozel", kur: () => ({ kok: h("label", { class: "alan" }, h("span", {}, "Dosya"), girdi), oku: () => secili, bos: () => !secili }) },
+      { ad: "dosya", etiket: "Dosya", zorunlu: true, tur: "ozel", kur: () => ({ kok: h("div", { class: "alan" }, h("label", { class: "alan" }, h("span", {}, "Dosya (WhatsApp, İndirilenler, Drive...)"), girdi), h("label", { class: "alan" }, h("span", {}, "Galeriden fotoğraf"), galeri)), oku: () => secili, bos: () => !secili }) },
       { ad: "baslik", etiket: me("sevrak_baslik_lbl") },
       { ad: "firma", etiket: me("sevrak_firma"), zorunlu: true, liste: tekil(tumu.map((r) => r.firma)) },
       { ad: "kategori", etiket: me("sevrak_kategori"), zorunlu: true, liste: tekil([...EVRAK_KATEGORILERI, ...tumu.map((r) => r.kategori)]) },
