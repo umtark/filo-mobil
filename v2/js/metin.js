@@ -418,7 +418,7 @@ const METIN = {
   "kayip_pdf_ozet_metrik": "Özet",
   "kayip_pdf_ozet_deger": "Değer",
   "kayip_pdf_bos": "Aktarılacak veri yok.",
-  "menu_kiralik": "Kiralık\nAraçlar",
+  "menu_kiralik": "Puantajlar",
   "kiralik_dlg_baslik": "Kiralık Araç / Hizmet",
   "kiralik_ad_ph": "Örn. MESUT ECEM TUR - FRİTOLAY - MESAİ HARİÇ",
   "kiralik_firma_ipucu": "Çıktıda tablo başlığı olur (örn. Tekno İzolasyon). Boş bırakılabilir.",
@@ -445,8 +445,8 @@ const METIN = {
   "kiralik_puantaj_ayi": "Puantaj Ayı",
   "kiralik_col_sefer": "Sefer",
   "kiralik_col_tutar": "Tutar",
-  "kiralik_sayfa_baslik": "Kiralık Araçlar",
-  "kiralik_sayfa_aciklama": "Kiralık araçların günlük sefer puantajı. Gün hücrelerine o günkü sefer sayısını yazın; tutar fiyat, KDV ve tevkifata göre hesaplanır.",
+  "kiralik_sayfa_baslik": "Puantajlar",
+  "kiralik_sayfa_aciklama": "Araç ve hizmetlerin günlük puantajı. Gün hücrelerine o günkü sayıyı yazın. Gider ve Gelir sekmelerinde tutar fiyat, KDV ve tevkifata göre hesaplanır; Puantaj sekmesinde yalnızca rakam girilir ve toplamı çıktı alınır.",
   "kiralik_tab_gider": "Gider Puantajı (Ödediklerimiz)",
   "kiralik_tab_gelir": "Gelir Puantajı (Bize Ödenenler)",
   "kiralik_btn_ekle": "➕ Araç / Kayıt Ekle",
@@ -479,6 +479,12 @@ const METIN = {
   "kiralik_gelir": "Gelir",
   "kiralik_pdf_hata": "PDF oluşturulamadı: {h}",
   "kiralik_xlsx_hata": "Excel oluşturulamadı: {h}",
+  "kiralik_tab_puantaj": "Puantaj (Sadece Rakam)",
+  "kiralik_toplam": "Toplam",
+  "kiralik_genel_toplam": "Genel Toplam",
+  "kiralik_satir_adi": "Satır adı:",
+  "kiralik_firma_sade": "Sayfa başlığı (örn. Havalimanı):",
+  "kiralik_sade_bos": "Henüz puantaj satırı eklenmemiş.",
 };
 
 // Masaüstü metinlerinde satır sonu ve sondaki ':' olabilir; başlık ve etiket olarak kullanılırken sadeleştirilir.

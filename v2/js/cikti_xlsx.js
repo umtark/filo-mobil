@@ -1,6 +1,6 @@
 // Gerçek .xlsx dosyası üretir (bağımlılık yok): hücre biçimleri, kenarlıklar, birleştirme, sütun genişliği, sabit başlık, süzgeç.
 // sayfa = { ad, genislik: [karakter], satirlar: [[hucre]], birlestir: [[satir1, sutun1, satir2, sutun2]], dondur: satirSayisi, filtre: [s1, c1, s2, c2], yatay }
-// hucre = deger | { v, f (formül, "=" olmadan), b (kalın), renk, arka, kenar (true ya da { renk, stil, sol, sag, ust, alt }), fmt, hiza, dikey, sar, boyut, i (italik), yazi (yazı tipi adı), acik }   (satır/sütun numaraları 1'den başlar)
+// hucre = deger | { v, f (formül, "=" olmadan), b (kalın), renk, arka, kenar (true ya da { renk, stil, sol, sag, ust, alt }), fmt, hiza, dikey, sar, dondur (metin açısı, örn. 90), boyut, i (italik), yazi (yazı tipi adı), acik }   (satır/sütun numaraları 1'den başlar)
 // sayfa ayrıca: yukseklik { satırNo: punto }, sekmeRenk, koruma (true: parolasız sayfa koruması; hücrede acik: true düzenlenebilir bırakır)
 const FONT = "Nunito";
 const FORMATLAR = { para: "#,##0.00", sayi: "#,##0", ondalik: "0.00", yuzde: "0.00%", metin: "@" };
@@ -78,8 +78,8 @@ function stilDefteri() {
       if (yerlesik) fid = yerlesik;
       else { fid = 164 + indeks(formatlar, kod, `<numFmt numFmtId="${164 + formatlar.length}" formatCode="${kacis(kod)}"/>`); }
     }
-    const hiza = o.hiza || o.dikey || o.sar
-      ? `<alignment${o.hiza ? ` horizontal="${{ sol: "left", orta: "center", sag: "right" }[o.hiza] || o.hiza}"` : ""} vertical="${o.dikey || "center"}"${o.sar ? ' wrapText="1"' : ""}/>` : "";
+    const hiza = o.hiza || o.dikey || o.sar || o.dondur
+      ? `<alignment${o.hiza ? ` horizontal="${{ sol: "left", orta: "center", sag: "right" }[o.hiza] || o.hiza}"` : ""} vertical="${o.dikey || "center"}"${o.sar ? ' wrapText="1"' : ""}${o.dondur ? ` textRotation="${o.dondur}"` : ""}/>` : "";
     const cocuk = hiza + (o.acik ? '<protection locked="0"/>' : "");   // acik: sayfa korumalıyken düzenlenebilen hücre
     const xml = `<xf numFmtId="${fid}" fontId="${f}" fillId="${d}" borderId="${k}" xfId="0"${fid ? ' applyNumberFormat="1"' : ""} applyFont="1"${d ? ' applyFill="1"' : ""}${k ? ' applyBorder="1"' : ""}${hiza ? ' applyAlignment="1"' : ""}${o.acik ? ' applyProtection="1"' : ""}${cocuk ? ">" + cocuk + "</xf>" : "/>"}`;
     return indeks(xfler, xml, xml);

@@ -1,6 +1,7 @@
 // Kiralık araç puantajı: veri modeli ve hesap kuralları (masaüstündeki kiralik_hesap.py ile aynı; ikisi birlikte değiştirilir). Saf fonksiyonlar (testler/kiralik_test.mjs).
 //
-// kiralik_araclar : {id, yon: "gider" | "gelir", ad, plaka, firma, fiyat, kdv_orani, tevkifat, odeme_gecikme, sira, aktif, not}
+// kiralik_araclar : {id, yon: "gider" | "gelir" | "puantaj", ad, plaka, firma, fiyat, kdv_orani, tevkifat, odeme_gecikme, sira, aktif, not}
+//   puantaj yönünde fiyat/KDV/tevkifat kullanılmaz (0); firma çıktıdaki sayfa başlığıdır (örn. "Havalimanı").
 // kiralik_puantaj : {id: "<araç id>_<yyyy-aa>", arac_id, ay, gunler: {"1": sefer, ...}, fiyat, kdv_orani, tevkifat, not, yakit}
 //   fiyat / kdv_orani / tevkifat ayın değeridir (ay ilk yazıldığında önceki aydan ya da araç tanımından kopyalanır); sonraki fiyat değişimi geçmiş ayı etkilemez.
 // Tutar = matrah + KDV - tevkifat: matrah = sefer x fiyat, KDV = matrah x kdv_orani/100, tevkifat = KDV x tevkifat/10 (örn. 83 x 3100, %20, 5/10 -> 283.030).
@@ -8,7 +9,9 @@ import { sayi, ayAdi, ayEkle } from "./bicim.js";
 
 export { ayAdi, ayEkle };
 export const GUNLER = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
-export const YONLER = ["gider", "gelir"];
+export const YONLER = ["gider", "gelir", "puantaj"];
+// "puantaj": fiyatsız, yalnızca rakam girilen sade puantaj (örn. Havalimanı puantajı); tutar hesaplanmaz, çıktı satır toplamları ve genel toplamdır.
+export const sadeMi = (yon) => yon === "puantaj";
 export const TEVKIFAT_SECENEKLERI = [[0, "Yok"], [2, "2/10"], [3, "3/10"], [4, "4/10"], [5, "5/10"], [7, "7/10"], [9, "9/10"], [10, "Tam (10/10)"]];
 export const ARAC_TABLOSU = "kiralik_araclar";
 export const PUANTAJ_TABLOSU = "kiralik_puantaj";
