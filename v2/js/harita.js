@@ -176,7 +176,7 @@ export function soforHaritasi(ad) {
       } else if (gun !== 0) {
         if (isaretci) { isaretci.kaldir(); isaretci = null; }
         durumYaz(noktalar.length ? `${noktalar.length} rota noktası` : "Bu gün için konum kaydı yok");
-      } else durumYaz("Henüz konum paylaşılmadı");
+      } else durumYaz("Henüz konum paylaşılmadı. Kullanıcı uygulamayı yeni sürümle açıp konum iznini vermeli.");
       if (ilk && (isaretci || noktalar.length)) {
         ilk = false;
         const hedefler = [...noktalar]; if (isaretci) hedefler.push(isaretci.nokta());

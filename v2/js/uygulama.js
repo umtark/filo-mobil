@@ -92,6 +92,7 @@ function durumGoster(tur) {
   durumAcik = true;
   aktif = null;
   kok.replaceChildren(durumEkrani({ tur, mesaj: veri.baglam.bakim && veri.baglam.bakim.mesaj, yenile: baslat, cikis }));
+  if (tur === "erisim") konum.surdur();   // hiçbir sekmeye izni olmayan üyenin konumu da paylaşılır (kabuk hiç kurulmaz)
 }
 
 function kurulumEkrani() {

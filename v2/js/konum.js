@@ -3,19 +3,32 @@
 // Web uygulaması arka planda konum alamaz: paylaşım uygulama açık ve ekran yanıkken sürer.
 import * as api from "./api.js";
 import * as veri from "./veri.js";
+import { toast } from "./ui.js";
 
 export const ARALIK = 180000;
-const durum = { acik: false, son: null, dogruluk: null, gonderilen: 0, izinYok: false };
+const durum = { acik: false, son: null, dogruluk: null, gonderilen: 0, izinYok: false, hata: "" };
 const dinleyiciler = new Set();
-let zamanlayici = null, ekranKilidi = null;
+let zamanlayici = null, ekranKilidi = null, uyarildi = false;
 
 const yay = () => dinleyiciler.forEach((f) => f({ ...durum }));
 export const durumOku = () => ({ ...durum });
 export function dinle(f) { dinleyiciler.add(f); return () => dinleyiciler.delete(f); }
 export const konumDestegi = () => "geolocation" in navigator;
 
+// Önce yüksek doğruluk (GPS); alınamazsa (zaman aşımı, sinyal yok) ağ tabanlı konumla yeniden denenir. İzin reddi (code 1) hemen iletilir.
 function konumAl() {
-  return new Promise((coz, red) => navigator.geolocation.getCurrentPosition(coz, red, { enableHighAccuracy: true, timeout: 25000, maximumAge: 60000 }));
+  const iste = (secenek) => new Promise((coz, red) => navigator.geolocation.getCurrentPosition(coz, red, secenek));
+  return iste({ enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 }).catch((e) => {
+    if (e && e.code === 1) throw e;
+    return iste({ enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 });
+  });
+}
+
+// Konum sessiz çalışır; ama izin reddedildiyse ya da gönderim başarısızsa kişi bir kez bilgilendirilir (oturum başına).
+function bildir(mesaj) {
+  if (uyarildi) return;
+  uyarildi = true;
+  toast(mesaj, "hata");
 }
 
 export async function gonder() {
@@ -31,9 +44,17 @@ export async function gonder() {
     durum.dogruluk = c.accuracy ?? null;
     durum.gonderilen += 1;
     durum.izinYok = false;
+    durum.hata = "";
   } catch (e) {
-    if (e && e.code === 1) { durum.izinYok = true; await bitir(); return; }   // izin verilmedi: uygulama bir sonraki açılışta yeniden dener
-    // diğer hatalarda (zaman aşımı, sinyal yok) bir sonraki döngüde yeniden denenir
+    if (e && e.code === 1) {   // izin verilmedi: uygulama bir sonraki açılışta yeniden dener
+      durum.izinYok = true;
+      bildir("Konum izni verilmedi, konumunuz paylaşılamıyor. Telefon ayarlarından bu uygulamaya konum izni verin.");
+      await bitir();
+      return;
+    }
+    // GeolocationPositionError (code 2/3): sinyal yok ya da zaman aşımı, sonraki döngüde yeniden denenir. Diğerleri sunucu/ağ hatasıdır.
+    durum.hata = (e && e.message) || "Konum gönderilemedi";
+    if (!(e && (e.code === 2 || e.code === 3))) bildir(`Konum gönderilemedi: ${durum.hata}`);
   } finally {
     yay();
   }
