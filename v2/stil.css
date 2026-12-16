@@ -705,3 +705,7 @@ button, a, [role="button"], input, select { touch-action: manipulation; }
 .konum-isaret i { width: 16px; height: 16px; border-radius: 50%; background: var(--soluk); border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .45); flex: none; }
 .konum-isaret.canli i { background: #0f7a54; }
 .konum-isaret span { padding: 2px 8px; border-radius: 8px; background: #fff; color: #111a24; font-size: 12px; font-weight: 500; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+/* Google Haritalar işareti: etiket üstte, nokta altta; işaretin alt-orta noktası konumdur, noktanın merkezi oraya oturur */
+.konum-isaret.g { flex-direction: column; gap: 3px; transform: translateY(11px); }
+.konum-isaret.g i { width: 18px; height: 18px; }
+.konum-baslangic { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid #1a6fbf; transform: translateY(6px); }
