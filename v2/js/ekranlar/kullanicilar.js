@@ -231,7 +231,7 @@ export async function ciz() {
   };
   kap.append(...[
     kart(h("button", { class: "dugme ekle genis", onclick: () => formPaneli(null, yenile) }, ikon("arti", 18), duz("kullanici_ekle"))),
-    liste.some((u) => u.sofor) && kart(h("button", { class: "dugme ikincil genis", onclick: () => detayAc("Şoför konumları", () => tumSoforHaritasi()) }, "Şoförleri haritada gör")),
+    kart(h("button", { class: "dugme ikincil genis", onclick: () => detayAc("Şoför konumları", () => tumSoforHaritasi()) }, "Şoförleri haritada gör")),
     nabizVar && kart(h("p", { class: "kart-etiket" }, "Çevrimiçi"), h("p", { class: "buyuk-sayi yesil" }, `${liste.filter(cevrimiciMi).length} / ${liste.length}`),
       h("p", { class: "soluk" }, `Masaüstü ${liste.filter(masaustuAcik).length} · Mobil ${liste.filter(mobilAcik).length}`)),
     liste.length

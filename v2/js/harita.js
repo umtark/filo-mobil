@@ -111,7 +111,13 @@ export function tumSoforHaritasi() {
     const isaretciler = new Map();
     let ilk = true;
     const yenile = async () => {
-      const liste = (await api.rpc("konum_son_listesi", { p_isletme: veri.baglam.isletme })) || [];
+      let liste;
+      try { liste = (await api.rpc("konum_son_listesi", { p_isletme: veri.baglam.isletme })) || []; }
+      catch (e) {
+        if (e.durum === 404) throw new Error("Konum özelliği sunucuda kurulu değil (sofor_konum.sql uygulanmalı).");
+        throw e;
+      }
+      if (!liste.length) { durumYaz("Henüz şoför tanımlı değil. Kullanıcılar > bir kullanıcıyı açıp türünü \"Şoför\" yapın."); return; }
       const konumlu = liste.filter((x) => x.enlem != null);
       for (const s of konumlu) {
         const nokta = [s.enlem, s.boylam], m = isaretciler.get(s.ad);
