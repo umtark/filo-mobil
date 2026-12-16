@@ -11,6 +11,3 @@ export const VARSAYILAN_SIRKET = "";
 export const ALT_ALAN_KOKU = "";
 // Web Push (bildirim) için herkese açık VAPID anahtarı; özel anahtar yalnızca sunucuda (Edge Function sırrı) durur.
 export const VAPID_ANAHTARI = "BEi_hhHyYuIIu0-S-Gn1rBik-1q83ZCIheQDsEduDvlPC_kPwCO3CfJrZd_H-QO6xMI4itpEHovAf_c5o4ds4Ag";
-// Konum haritası için Google Haritalar (Maps JavaScript API) anahtarı; herkese açık bir anahtardır ama Google Cloud'da yalnızca bu sitenin adresine
-// (HTTP referrer: https://umtark.github.io/*) ve yalnızca "Maps JavaScript API"ye kısıtlanmalıdır. Boşsa OpenStreetMap haritası kullanılır.
-export const GOOGLE_HARITA_ANAHTARI = "";

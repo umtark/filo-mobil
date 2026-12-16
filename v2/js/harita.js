@@ -1,43 +1,38 @@
-// Kullanıcı konum haritası (yalnızca sahip). config.js'de GOOGLE_HARITA_ANAHTARI varsa Google Haritalar, yoksa Leaflet + OpenStreetMap (vendor/leaflet) kullanılır.
-// Harita kütüphanesi yalnızca harita açılınca yüklenir. Aşağıdaki "sahne" katmanı iki kütüphaneyi aynı arayüze çevirir; ekranlar kütüphaneyi bilmez.
+// Kullanıcı konum haritası (yalnızca sahip). Birincil harita: MapLibre GL + OpenFreeMap (ücretsiz, anahtarsız vektör harita; vendor/maplibre).
+// MapLibre/harita verisi yüklenemezse Leaflet + OpenStreetMap (vendor/leaflet) ile devam edilir. Kütüphaneler yalnızca harita açılınca yüklenir.
+// Aşağıdaki "sahne" katmanı iki kütüphaneyi aynı arayüze çevirir; ekranlar kütüphaneyi bilmez.
 // Veri: konum_son_listesi (her kullanıcının son konumu) ve konum_gecmisi (rota); ikisi de sunucuda yetki denetimli fonksiyonlardır.
 import { h, segment } from "./ui.js";
 import * as api from "./api.js";
 import * as veri from "./veri.js";
-import { GOOGLE_HARITA_ANAHTARI } from "./config.js";
 
 const YENILE_MS = 20000;
 const RENK = "#1a6fbf";
-let leafletSoz = null, googleSoz = null, anahtarHatasi = null;
+const STIL_URL = "https://tiles.openfreemap.org/styles/liberty";
+let leafletSoz = null, maplibreSoz = null;
+
+function betikYukle(css, js, olcu) {
+  return new Promise((coz, red) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet"; link.href = css;
+    const betik = document.createElement("script");
+    betik.src = js;
+    betik.onload = () => coz(olcu());
+    betik.onerror = () => red(new Error("Harita yüklenemedi. Bağlantınızı kontrol edip yeniden deneyin."));
+    document.head.append(link, betik);
+  });
+}
 
 function leafletYukle() {
   if (window.L) return Promise.resolve(window.L);
-  if (leafletSoz) return leafletSoz;
-  leafletSoz = new Promise((coz, red) => {
-    const css = document.createElement("link");
-    css.rel = "stylesheet"; css.href = "vendor/leaflet/leaflet.css";
-    const js = document.createElement("script");
-    js.src = "vendor/leaflet/leaflet.js";
-    js.onload = () => coz(window.L);
-    js.onerror = () => { leafletSoz = null; red(new Error("Harita yüklenemedi. Bağlantınızı kontrol edip yeniden deneyin.")); };
-    document.head.append(css, js);
-  });
+  if (!leafletSoz) leafletSoz = betikYukle("vendor/leaflet/leaflet.css", "vendor/leaflet/leaflet.js", () => window.L).catch((e) => { leafletSoz = null; throw e; });
   return leafletSoz;
 }
 
-function googleYukle() {
-  if (window.google && window.google.maps && window.google.maps.importLibrary) return Promise.resolve(window.google.maps);
-  if (googleSoz) return googleSoz;
-  googleSoz = new Promise((coz, red) => {
-    window.gm_authFailure = () => { if (anahtarHatasi) anahtarHatasi("Google Haritalar anahtarı reddedildi (anahtar kısıtları ya da faturalandırma). Ayrıntı: Google Cloud Console."); };
-    const js = document.createElement("script");
-    js.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GOOGLE_HARITA_ANAHTARI)}&v=weekly&loading=async&language=tr&region=TR`;
-    js.async = true;
-    js.onload = () => coz(window.google.maps);
-    js.onerror = () => { googleSoz = null; red(new Error("Google Haritalar yüklenemedi. Bağlantınızı kontrol edip yeniden deneyin.")); };
-    document.head.append(js);
-  });
-  return googleSoz;
+function maplibreYukle() {
+  if (window.maplibregl) return Promise.resolve(window.maplibregl);
+  if (!maplibreSoz) maplibreSoz = betikYukle("vendor/maplibre/maplibre-gl.css", "vendor/maplibre/maplibre-gl.js", () => window.maplibregl).catch((e) => { maplibreSoz = null; throw e; });
+  return maplibreSoz;
 }
 
 const saat = (d) => new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(d);
@@ -80,45 +75,45 @@ async function leafletSahne(alan) {
   };
 }
 
-async function googleSahne(alan) {
-  const gm = await googleYukle();
-  const [{ Map, Polyline, LatLngBounds }, { AdvancedMarkerElement }] = await Promise.all([gm.importLibrary("maps"), gm.importLibrary("marker")]);
-  const ll = ([lat, lng]) => ({ lat, lng });
-  const harita = new Map(alan, {
-    center: ll([39, 35]), zoom: 6, mapId: "DEMO_MAP_ID", gestureHandling: "greedy",
-    mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false,
-  });
-  const etiket = (ad, canli) => {
-    const kok = h("div", { class: `konum-isaret g${canli ? " canli" : ""}` }, h("span", {}, String(ad)), h("i", {}));
-    return kok;
-  };
+async function maplibreSahne(alan) {
+  const ml = await maplibreYukle();
+  const harita = new ml.Map({ container: alan, style: STIL_URL, center: [35, 39], zoom: 5, attributionControl: { compact: true }, cooperativeGestures: false });
+  harita.addControl(new ml.NavigationControl({ showCompass: false }), "top-right");
+  try {
+    await new Promise((coz, red) => {
+      const sure = setTimeout(() => red(new Error("Harita verisi alınamadı.")), 12000);
+      harita.once("style.load", () => { clearTimeout(sure); coz(); });
+    });
+  } catch (e) { harita.remove(); throw e; }
+  setTimeout(() => harita.resize(), 250);
+  const ll = ([enlem, boylam]) => [boylam, enlem];
+  const etiket = (ad, canli) => h("div", { class: `konum-isaret g${canli ? " canli" : ""}` }, h("span", {}, String(ad)), h("i", {}));
+  let sayac = 0;
+  const hat = (noktalar) => ({ type: "Feature", geometry: { type: "LineString", coordinates: (noktalar.length > 1 ? noktalar : [...noktalar, ...noktalar]).map(ll) } });
   return {
     isaret(nokta, ad, canli) {
-      let icerik = etiket(ad, canli), son = nokta;
-      const m = new AdvancedMarkerElement({ map: harita, position: ll(nokta), content: icerik });
-      return {
-        tasi: (n) => { son = n; m.position = ll(n); },
-        guncelle: (a, c) => { icerik = etiket(a, c); m.content = icerik; },
-        nokta: () => son,
-        kaldir: () => { m.map = null; },
-      };
+      const kok = h("div", {}, etiket(ad, canli));   // dış öğeye MapLibre konum dönüşümü uygular; stil iç öğededir
+      const m = new ml.Marker({ element: kok, anchor: "bottom" }).setLngLat(ll(nokta)).addTo(harita);
+      let son = nokta;
+      return { tasi: (n) => { son = n; m.setLngLat(ll(n)); }, guncelle: (a, c) => kok.replaceChildren(etiket(a, c)), nokta: () => son, kaldir: () => m.remove() };
     },
     cizgi(noktalar) {
-      const c = new Polyline({ map: harita, path: noktalar.map(ll), strokeColor: RENK, strokeWeight: 5, strokeOpacity: .85 });
-      return { ayarla: (n) => c.setPath(n.map(ll)), kaldir: () => c.setMap(null) };
+      const kimlik = `rota-${sayac += 1}`;
+      harita.addSource(kimlik, { type: "geojson", data: hat(noktalar) });
+      harita.addLayer({ id: kimlik, type: "line", source: kimlik, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": RENK, "line-width": 5, "line-opacity": .85 } });
+      return { ayarla: (n) => harita.getSource(kimlik).setData(hat(n)), kaldir: () => { if (harita.getLayer(kimlik)) harita.removeLayer(kimlik); if (harita.getSource(kimlik)) harita.removeSource(kimlik); } };
     },
     baslangic(nokta) {
-      const m = new AdvancedMarkerElement({ map: harita, position: ll(nokta), content: h("div", { class: "konum-baslangic" }) });
-      return { kaldir: () => { m.map = null; } };
+      const m = new ml.Marker({ element: h("div", { class: "konum-baslangic" }), anchor: "center" }).setLngLat(ll(nokta)).addTo(harita);
+      return { kaldir: () => m.remove() };
     },
     sigdir(noktalar, enFazlaYakin) {
-      if (noktalar.length === 1) { harita.setCenter(ll(noktalar[0])); harita.setZoom(enFazlaYakin); return; }
-      const sinir = new LatLngBounds();
+      if (noktalar.length === 1) { harita.jumpTo({ center: ll(noktalar[0]), zoom: enFazlaYakin }); return; }
+      const sinir = new ml.LngLatBounds();
       noktalar.forEach((n) => sinir.extend(ll(n)));
-      harita.fitBounds(sinir, 40);
-      gm.event.addListenerOnce(harita, "idle", () => { if (harita.getZoom() > enFazlaYakin) harita.setZoom(enFazlaYakin); });
+      harita.fitBounds(sinir, { padding: 40, maxZoom: enFazlaYakin, duration: 0 });
     },
-    kaldir: () => { gm.event.clearInstanceListeners(harita); alan.replaceChildren(); },
+    kaldir: () => harita.remove(),
   };
 }
 
@@ -131,14 +126,9 @@ function haritaEkrani(ustOgeler, kur) {
   const baslat = async () => {
     try {
       if (!kap.isConnected) return requestAnimationFrame(baslat);
-      const google = Boolean(GOOGLE_HARITA_ANAHTARI);
-      if (google) anahtarHatasi = (m) => { durum.textContent = m; };
       let sahne;
-      try { sahne = await (google ? googleSahne : leafletSahne)(alan); }
-      catch (e) {
-        if (!google) throw e;
-        sahne = await leafletSahne(alan);   // Google yüklenemedi: OpenStreetMap ile devam edilir
-      }
+      try { sahne = await maplibreSahne(alan); }
+      catch { sahne = await leafletSahne(alan); }   // vektör harita açılamadı (eski tarayıcı ya da harita verisine ulaşılamadı): OpenStreetMap ile devam edilir
       const yenile = await kur(sahne, (m) => { durum.textContent = m; });
       zamanlayici = setInterval(() => {
         if (!kap.isConnected) { clearInterval(zamanlayici); kapali = true; sahne.kaldir(); return; }
