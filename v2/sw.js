@@ -1,5 +1,5 @@
-// Uygulama kabuğunu çevrimdışı açar. Veri (Supabase) ve oturum istekleri ASLA önbelleğe alınmaz.
-const SURUM = "filo2-v120";
+// Uygulama kabuÄŸunu Ã§evrimdÄ±ÅŸÄ± aÃ§ar. Veri (Supabase) ve oturum istekleri ASLA Ã¶nbelleÄŸe alÄ±nmaz.
+const SURUM = "filo2-v121";
 const KABUK = [
   "./", "index.html", "stil.css", "manifest.webmanifest",
   "js/uygulama.js", "js/bildirim.js", "js/xlsx_oku.js", "js/xls_oku.js", "js/surum.js", "js/donem.js", "js/konum.js", "js/harita.js", "js/personel.js", "js/bildirim_hedef.js", "js/zip.js", "js/sure.js", "js/kalici_depo.js", "js/yedek.js", "js/ice_aktar.js", "js/edm.js", "js/api.js", "js/profil.js", "js/config.js", "js/veri.js", "js/hesap.js", "js/bicim.js", "js/ui.js", "js/dosya.js", "js/goruntuleyici.js", "js/kurulum.js", "js/ozet.js", "js/grafik.js", "js/firma_suz.js", "js/marka.js", "js/marka_normal.js", "js/kimlik.js", "js/metin.js", "js/menu.js", "js/lottie.js", "js/form.js", "js/duzenle.js", "js/rapor.js", "js/puantaj.js",
@@ -17,9 +17,9 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((adlar) => Promise.all(adlar.filter((a) => a !== SURUM).map((a) => caches.delete(a)))).then(() => self.clients.claim()));
 });
 
-// Anlık bildirim (Web Push): sahibe masaüstündeki/telefondaki kullanıcı hareketlerini bildirir (bkz. supabase/functions/bildirim).
-// Bildirimin kategorisinden (Fatura, Okul, ...) açılacak ekran bulunur; tıklayınca uygulama o ekrana gider.
-const HEDEFLER = [[/fatura/, "fatura"], [/kiral[iı]k/, "kiralik"], [/ara[cç]/, "arac"], [/esnaf/, "esnaf"], [/akaryak/, "petrol"], [/i[çc] hizmet/, "ic_hizmet"], [/okul|servis|öğrenci|mobil/, "okul"], [/evrak/, "sirket_evrak"], [/ayarlar|giriş/, "ayarlar"]];
+// AnlÄ±k bildirim (Web Push): sahibe masaÃ¼stÃ¼ndeki/telefondaki kullanÄ±cÄ± hareketlerini bildirir (bkz. supabase/functions/bildirim).
+// Bildirimin kategorisinden (Fatura, Okul, ...) aÃ§Ä±lacak ekran bulunur; tÄ±klayÄ±nca uygulama o ekrana gider.
+const HEDEFLER = [[/fatura/, "fatura"], [/kiral[iÄ±]k/, "kiralik"], [/ara[cÃ§]/, "arac"], [/esnaf/, "esnaf"], [/akaryak/, "petrol"], [/i[Ã§c] hizmet/, "ic_hizmet"], [/okul|servis|Ã¶ÄŸrenci|mobil/, "okul"], [/evrak/, "sirket_evrak"], [/ayarlar|giriÅŸ/, "ayarlar"]];
 const hedefBul = (kategori) => {
   const k = String(kategori || "").toLocaleLowerCase("tr");
   const bulunan = HEDEFLER.find(([rx]) => rx.test(k));
@@ -51,7 +51,7 @@ self.addEventListener("fetch", (e) => {
   const istek = e.request;
   const url = new URL(istek.url);
   if (istek.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/rest/") || url.pathname.startsWith("/auth/")) return;
-  // Önce ağ (güncel kod), ağ yoksa önbellek; başarılı yanıtlar önbelleği tazeler.
+  // Ã–nce aÄŸ (gÃ¼ncel kod), aÄŸ yoksa Ã¶nbellek; baÅŸarÄ±lÄ± yanÄ±tlar Ã¶nbelleÄŸi tazeler.
   e.respondWith(fetch(istek).then((yanit) => {
     if (yanit.ok) { const kopya = yanit.clone(); caches.open(SURUM).then((c) => c.put(istek, kopya)); }
     return yanit;

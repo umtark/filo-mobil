@@ -10,7 +10,7 @@ import * as kh from "../kiralik_hesap.js";
 import { paraKesin, sayi, sayiYaz } from "../bicim.js";
 import { baslik as mb, etiket as me, duz, doldur } from "../metin.js";
 
-export const durum = { ay: kh.bugunAy(), firma: "", gorunum: typeof window !== "undefined" && window.innerWidth < 700 ? "kart" : "tablo" };
+export const durum = { ay: kh.bugunAy(), secim: "", gorunum: typeof window !== "undefined" && window.innerWidth < 700 ? "kart" : "tablo" };
 
 const BOYAMA = [0, 1, 2, 3, 4];
 const BOYAMA_SADE = [0, 1, 2, 3, 4, 5, 6];
@@ -100,14 +100,38 @@ function ayPaneli() {
     } }, "Göster")));
 }
 
-// Firma / sayfa seçimi: üstte çipler; "Tümü" hepsini, bir firma yalnızca onun puantajını gösterir.
-function firmaCipleri(firmalar) {
-  const secenekler = [["", mb("kiralik_tum_firmalar")], ...firmalar.map((f) => [f, f])];
-  return h("div", { class: "cipler cipler-sar", role: "group", "aria-label": mb("kiralik_firma").replace(/:$/, "") },
-    secenekler.map(([k, ad]) => h("button", { class: "cip" + (durum.firma === k ? " secili" : ""), type: "button", "aria-pressed": String(durum.firma === k), onclick: () => { durum.firma = k; kokuYenile(); } }, ad)));
+// Üst başlık: puantajlar (Gider, Gelir, Havalimanı, Tekno İzolasyon …) çip olarak sıralanır, dokununca o puantaj açılır; "Yeni puantaj" yenisini kurar.
+function puantajCipleri(liste, secili, yaz, araclar) {
+  return h("div", { class: "cipler cipler-sar puantaj-basliklar", role: "group", "aria-label": "Puantajlar" },
+    liste.map((p) => h("button", { class: "cip" + (p.anahtar === secili.anahtar ? " secili" : ""), type: "button", "aria-pressed": String(p.anahtar === secili.anahtar),
+      onclick: () => { durum.secim = p.anahtar; kokuYenile(); } }, p.ad, h("span", { class: "cip-adet" }, ` · ${p.tur}`))),
+    yaz && h("button", { class: "cip", type: "button", onclick: () => yeniPuantajPaneli(araclar) }, ikon("arti", 16), " Yeni puantaj"));
 }
 
-// Hazır puantajlar (Excel'deki düzenler ve Aralık 2026 rakamları): ilgili sekmede o firma yoksa tek dokunuşla eklenir. Havalimanı fiyatsız (sade), Tekno İzolasyon fiyatlı gelir puantajıdır.
+const TURLER = [["gider", "Gider (ödediklerimiz)"], ["gelir", "Gelir (bize ödenenler)"], ["puantaj", "Sadece rakam"]];
+
+// Yeni puantaj: ad ve tür seçilir, ardından ilk satırı eklenir (puantaj, satırları olunca üst başlıkta görünür).
+function yeniPuantajPaneli(araclar) {
+  let tur = "gider";
+  const ad = h("input", { class: "girdi", type: "text", maxlength: "60", autocomplete: "off", "aria-label": "Puantaj adı", placeholder: "Örn. Havalimanı, Tekno İzolasyon" });
+  const hata = h("p", { class: "hata-metin", role: "alert", hidden: true });
+  const turAlani = h("div", { class: "alan" });
+  const turCiz = () => turAlani.replaceChildren(h("span", {}, "Puantaj türü"), segment(TURLER, tur, (k) => { tur = k; turCiz(); }),
+    h("p", { class: "ipucu" }, tur === "puantaj" ? "Fiyatsızdır: yalnızca günlük rakamlar girilir, satır ve genel toplam çıktı alınır." : "Fiyat, KDV ve tevkifata göre ay tutarı hesaplanır."));
+  turCiz();
+  const panel = panelAc("Yeni puantaj", h("form", { class: "form", onsubmit: (e) => {
+    e.preventDefault();
+    const firma = ad.value.trim();
+    if (!firma) { hata.textContent = "Puantaj adını yazın."; hata.hidden = false; return; }
+    const var_ = kh.puantajlar(araclar).find((p) => p.yon === tur && kh.buyuk(p.firma) === kh.buyuk(firma));
+    panel.kapat();
+    if (var_) { durum.secim = var_.anahtar; toast("Bu puantaj zaten var", ""); kokuYenile(); return; }
+    durum.secim = kh.puantajAnahtari(tur, firma);
+    aracFormu(null, tur, araclar, false, { firma });
+  } }, h("label", { class: "alan" }, h("span", {}, "Puantaj adı"), ad), turAlani, hata, h("button", { class: "dugme birincil genis", type: "submit" }, "Devam: ilk satırı ekle")), { odak: false });
+}
+
+// Hazır puantajlar (Excel'deki düzenler ve Aralık 2026 rakamları): o puantaj yoksa tek dokunuşla eklenir. Havalimanı fiyatsız (sade), Tekno İzolasyon fiyatlı gelir puantajıdır.
 const TUM_GUNLER = (d) => Object.fromEntries(Array.from({ length: 31 }, (_, i) => [String(i + 1), d]));
 const SABLONLAR = {
   puantaj: {
@@ -130,23 +154,23 @@ async function sablonEkle(yon, araclar) {
       const gunler = kh.gunleriTemizle(r.gunler, s.ay);
       if (Object.keys(gunler).length) await veri.kiralikPuantajYaz(arac, s.ay, {}, (p) => ({ ...p, gunler }));
     }
-    durum.firma = "";
+    durum.secim = kh.puantajAnahtari(yon, s.firma);
     durum.ay = s.ay;
     toast(`${s.firma} puantajı eklendi`, "basari");
     await detayYenile({ kok: true });
   } catch (e) { toast(e.message, "hata"); }
 }
 
-// ── Ana ekran: Gider / Gelir ────────────────────────────────────────────────
-export async function ciz(alt = "gider") {
-  const yon = alt === "gelir" ? "gelir" : alt === "puantaj" ? "puantaj" : "gider";
-  const sade = kh.sadeMi(yon);
+// ── Ana ekran: seçili puantaj ───────────────────────────────────────────────
+export async function ciz() {
   const { araclar, indeks } = await yukle();
   const yaz = veri.yazabilir("kiralik");
-  const firmalar = kh.firmalar(araclar, yon);
-  if (durum.firma && !firmalar.includes(durum.firma)) durum.firma = "";
-  const satirlar = kh.liste(araclar, indeks, yon, durum.ay, durum.firma || null);
-  const sablonYok = Boolean(SABLONLAR[yon]) && !firmalar.some((f) => kh.buyuk(f) === kh.buyuk(SABLONLAR[yon].firma));
+  const liste = kh.puantajlar(araclar);
+  const secili = liste.find((p) => p.anahtar === durum.secim) || liste[0];
+  const { yon, firma } = secili;
+  const sade = kh.sadeMi(yon);
+  const satirlar = kh.liste(araclar, indeks, yon, durum.ay, firma);
+  const eksikSablonlar = Object.keys(SABLONLAR).filter((y) => !liste.some((p) => p.yon === y && kh.buyuk(p.firma) === kh.buyuk(SABLONLAR[y].firma)));
   const o = kh.ozet(satirlar);
   const etiket = yon === "gider" ? me("kiralik_ozet_odenecek") : me("kiralik_ozet_tahsilat");
   const bilgi = (e, d, ton = "") => h("div", { class: "bilgi" }, h("span", { class: "bilgi-etiket" }, e), h("span", { class: "bilgi-deger " + ton }, d));
@@ -166,15 +190,15 @@ export async function ciz(alt = "gider") {
       sag: sade ? sayiYaz(s.sefer) : paraKesin(s.tutar), sagAlt: sade ? "" : `${sayiYaz(s.sefer)} ${me("kiralik_col_sefer").toLocaleLowerCase("tr")}`,
       onclick: () => detayAc(s.arac.ad, () => detay(s.arac.id)), kayit: `kiralik_araclar/${s.arac.id}`,
     }))))
-    : bosDurum(araclar.some((a) => a.yon === yon) ? "Bu ay için gösterilecek kayıt yok." : sade ? me("kiralik_sade_bos") : "Henüz kiralık araç eklenmemiş.");
+    : bosDurum(satirlar.length === 0 && araclar.some((a) => a.yon === yon && String(a.firma || "") === firma) ? "Bu ay için gösterilecek kayıt yok." : sade ? me("kiralik_sade_bos") : "Henüz kiralık araç eklenmemiş.");
 
   return h("div", { class: "sayfa" },
+    puantajCipleri(liste, secili, yaz, araclar),
     aySecici(),
-    firmalar.length > 0 && firmaCipleri(firmalar),
-    yaz && sablonYok && h("button", { class: "dugme ikincil genis", type: "button", onclick: () => sablonEkle(yon, araclar) }, `${SABLONLAR[yon].firma} puantajını ekle`),
+    yaz && eksikSablonlar.map((y) => h("button", { class: "dugme ikincil genis", type: "button", onclick: () => sablonEkle(y, araclar) }, `${SABLONLAR[y].firma} puantajını ekle (Aralık 2026 rakamlarıyla)`)),
     ozet,
     segment([["kart", "Kartlar"], ["tablo", "Tablo"], ["liste", "Liste"]], durum.gorunum, (k) => { durum.gorunum = k; kokuYenile(); }),
-    yaz && ekleDugmesi(duz("kiralik_btn_ekle"), () => aracFormu(null, yon, araclar)),
+    yaz && ekleDugmesi(duz("kiralik_btn_ekle"), () => aracFormu(null, yon, araclar, false, { firma })),
     h("div", { class: "cikti-grup" },
       ciktiDugmeleri({ dosya: `kiralik_${yon}_${durum.ay}`, pdf: { ad: duz("kiralik_btn_pdf"), yatay: true, altSol: mb("kiralik_pdf_baslik"), uret: (c) => kiralikPdf(c, { ay: durum.ay, yon, satirlar }) } }),
       ciktiDugmeleri({ dosya: `kiralik_${yon}_${durum.ay}`, xlsx: { ad: duz("kiralik_btn_xlsx"), uret: (c) => kiralikXlsx(c, { ay: durum.ay, yon, satirlar }) } }),
@@ -441,8 +465,8 @@ async function detay(aracId) {
 const yonuOku = (arac) => (arac.yon === "gelir" ? "gelir" : "gider");
 
 // ── Araç kaydı ──────────────────────────────────────────────────────────────
-function aracFormu(arac, yonu, araclar, detaydan = false) {
-  const k = arac || kh.yeniArac(yonu, "");
+function aracFormu(arac, yonu, araclar, detaydan = false, ilk = {}) {
+  const k = arac || { ...kh.yeniArac(yonu, ""), ...ilk };
   const sade = kh.sadeMi(yonu);
   const sira = arac ? kh.yeniArac(yonu, "").sira : Math.max(0, ...araclar.filter((a) => a.yon === yonu).map((a) => sayi(a.sira))) + 1;
   formAc({

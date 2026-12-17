@@ -94,6 +94,22 @@ export function liste(araclar, indeks, yon, ay, firma = null) {
 
 export const firmalar = (araclar, yon) => [...new Set(yonunkiler(araclar, yon).map((a) => String(a.firma || "")).filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr"));
 
+// Üst başlıkta seçilen puantajlar: her (yön, firma) çifti ayrı bir puantajdır (örn. "Havalimanı" = rakam yönü, "Tekno İzolasyon" = gelir yönü).
+// Firması olmayan satırlar o yönün varsayılan puantajında toplanır; satırı hiç olmayan Gider ve Gelir yönleri de boş varsayılan puantajla görünür ki ilk satır eklenebilsin.
+export const VARSAYILAN_AD = { gider: "Gider Puantajı", gelir: "Gelir Puantajı", puantaj: "Puantaj" };
+export const TUR_ETIKETI = { gider: "Gider", gelir: "Gelir", puantaj: "Rakam" };
+export const puantajAnahtari = (yon, firma) => `${yon}|${firma || ""}`;
+export function puantajlar(araclar) {
+  const sonuc = [];
+  for (const yon of YONLER) {
+    const satirlar = yonunkiler(araclar, yon);
+    const adlar = [...new Set(satirlar.map((a) => String(a.firma || "")))].sort((a, b) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b, "tr")));
+    if (!adlar.length && yon !== "puantaj") adlar.push("");
+    for (const firma of adlar) sonuc.push({ yon, firma, anahtar: puantajAnahtari(yon, firma), ad: firma || VARSAYILAN_AD[yon], tur: TUR_ETIKETI[yon] });
+  }
+  return sonuc;
+}
+
 export function ozet(satirlar) {
   const t = (f) => yuvarla(satirlar.reduce((s, x) => s + x[f], 0));
   return { sefer: satirlar.reduce((s, x) => s + x.sefer, 0), matrah: t("matrah"), kdv: t("kdv"), tevkifat: t("tevTutar"), tutar: t("tutar"), yakit: t("yakit") };
