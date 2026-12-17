@@ -124,10 +124,12 @@ function yeniPuantajPaneli(araclar) {
   let tur = "gider";
   const ad = h("input", { class: "girdi", type: "text", maxlength: "60", autocomplete: "off", "aria-label": "Puantaj adı", placeholder: "Puantaj adı" });
   const hata = h("p", { class: "hata-metin", role: "alert", hidden: true });
-  const turAlani = h("div", { class: "alan" });
-  const turCiz = () => turAlani.replaceChildren(h("span", {}, "Puantaj türü"), segment(TURLER, tur, (k) => { tur = k; turCiz(); }),
-    h("p", { class: "ipucu" }, tur === "puantaj" ? "Fiyatsızdır: yalnızca günlük rakamlar girilir, satır ve genel toplam çıktı alınır." : tur === "tablo" ? "Fiyatlı tablodur (sefer, fiyat, tutar, toplam); ödeme/tahsilat takibi ve planı yoktur, rakamlar sunum içindir." : "Fiyat, KDV ve tevkifata göre ay tutarı hesaplanır."));
-  turCiz();
+  const turSec = h("select", { class: "girdi", "aria-label": "Puantaj türü", onchange: (e) => { tur = e.target.value; turIpucu.textContent = ipucuYaz(); } },
+    TURLER.map(([k, ad]) => h("option", { value: k }, ad)));
+  turSec.value = tur;
+  const ipucuYaz = () => (tur === "puantaj" ? "Fiyatsızdır: yalnızca günlük rakamlar girilir, satır ve genel toplam çıktı alınır." : tur === "tablo" ? "Fiyatlı tablodur (sefer, fiyat, tutar, toplam); ödeme/tahsilat takibi ve planı yoktur, rakamlar sunum içindir." : "Fiyat, KDV ve tevkifata göre ay tutarı hesaplanır.");
+  const turIpucu = h("p", { class: "ipucu" }, ipucuYaz());
+  const turAlani = h("label", { class: "alan" }, h("span", {}, "Puantaj türü"), turSec, turIpucu);
   const panel = panelAc("Yeni puantaj", h("form", { class: "form", onsubmit: (e) => {
     e.preventDefault();
     const firma = ad.value.trim();
