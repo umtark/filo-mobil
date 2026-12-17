@@ -99,7 +99,7 @@ export const firmalar = (araclar, yon) => [...new Set(yonunkiler(araclar, yon).m
 // Üst başlıkta seçilen puantajlar: her (yön, firma) çifti ayrı bir puantajdır (örn. "Havalimanı" = rakam yönü, "Tekno İzolasyon" = gelir yönü).
 // Firması olmayan satırlar o yönün varsayılan puantajında toplanır; satırı hiç olmayan Gider ve Gelir yönleri de boş varsayılan puantajla görünür ki ilk satır eklenebilsin.
 export const VARSAYILAN_AD = { gider: "Gider Puantajı", gelir: "Gelir Puantajı", puantaj: "Puantaj" };
-export const TUR_ETIKETI = { gider: "Gider", gelir: "Gelir", puantaj: "Rakam" };
+export const TUR_ETIKETI = { gider: "Gider", gelir: "Gelir", puantaj: "Sadece rakam" };
 export const puantajAnahtari = (yon, firma) => `${yon}|${firma || ""}`;
 export function puantajlar(araclar) {
   const sonuc = [];

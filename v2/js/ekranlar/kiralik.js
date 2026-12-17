@@ -112,9 +112,36 @@ function puantajSecici(liste, secili, yaz, araclar) {
   const secim = h("select", { class: "girdi", onchange: (e) => { durum.secim = e.target.value; kokuYenile(); } },
     liste.map((p) => h("option", { value: p.anahtar }, `${p.ad} · ${p.tur}`)));
   secim.value = secili.anahtar;
+  const satirVar = araclar.some((a) => a.yon === secili.yon && String(a.firma || "") === secili.firma);
   return h("div", { class: "puantaj-secim" },
     h("label", { class: "alan" }, h("span", {}, "Puantaj"), secim),
-    yaz && h("button", { class: "dugme ikincil", type: "button", onclick: () => yeniPuantajPaneli(araclar) }, ikon("arti", 18), "Yeni puantaj"));
+    yaz && h("div", { class: "puantaj-islem" },
+      satirVar && h("button", { class: "dugme ikincil", type: "button", onclick: () => puantajAdiPaneli(secili, araclar) }, "Adı düzenle"),
+      h("button", { class: "dugme ikincil", type: "button", onclick: () => yeniPuantajPaneli(araclar) }, ikon("arti", 18), "Yeni puantaj")));
+}
+
+// Puantajın adı, satırlarının "firma" alanıdır: adı değiştirmek o puantajın tüm satırlarını yeni ada taşır.
+function puantajAdiPaneli(secili, araclar) {
+  const satirlar = araclar.filter((a) => a.yon === secili.yon && String(a.firma || "") === secili.firma);
+  const ad = h("input", { class: "girdi", type: "text", maxlength: "60", autocomplete: "off", "aria-label": "Puantaj adı", value: secili.firma });
+  const hata = h("p", { class: "hata-metin", role: "alert", hidden: true });
+  const kaydet = h("button", { class: "dugme birincil genis", type: "submit" }, "Kaydet");
+  const panel = panelAc("Puantaj adını düzenle", h("form", { class: "form", onsubmit: async (e) => {
+    e.preventDefault();
+    const yeni = ad.value.trim();
+    if (!yeni) { hata.textContent = "Puantaj adını yazın."; hata.hidden = false; return; }
+    if (yeni === secili.firma) { panel.kapat(); return; }
+    if (kh.puantajlar(araclar).some((p) => p.yon === secili.yon && p.anahtar !== secili.anahtar && kh.buyuk(p.firma) === kh.buyuk(yeni))) { hata.textContent = "Bu adla başka bir puantaj var."; hata.hidden = false; return; }
+    kaydet.disabled = true;
+    try {
+      for (const a of satirlar) await veri.kayitKaydet(kh.ARAC_TABLOSU, a.id, (v) => ({ ...v, firma: yeni }), { bildirimsiz: true });
+      veri.sahibeBildir("Kiralık Araç", `${secili.ad} puantajının adını "${yeni}" yaptı`.slice(0, 295), "");
+      durum.secim = kh.puantajAnahtari(secili.yon, yeni);
+      panel.kapat();
+      toast("Puantaj adı güncellendi", "basari");
+      await detayYenile({ kok: true });
+    } catch (err) { hata.textContent = err.message; hata.hidden = false; kaydet.disabled = false; }
+  } }, h("label", { class: "alan" }, h("span", {}, "Puantaj adı"), ad), hata, kaydet));
 }
 
 const TURLER = [["gider", "Gider (ödediklerimiz)"], ["gelir", "Gelir (bize ödenenler)"], ["tablo", "Tablo (ödeme takibi yok)"], ["puantaj", "Sadece rakam"]];
