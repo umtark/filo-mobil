@@ -6,6 +6,7 @@ import { okulListesi, servisKullanmayanListesi, servisListesi, faturaKaydi, esna
 import * as dn from "./donem.js";
 import * as kh from "./kiralik_hesap.js";
 import * as kalici from "./kalici_depo.js";
+import { degisimOzeti, kayitOzeti } from "./degisiklik.js";
 
 export const baglam = { isletme: null, uye: null, lisans: null, isletmeAdi: "", platform: false, bakim: null };
 
@@ -298,10 +299,12 @@ export function sahibeBildir(kategori, mesaj, hedef = "") {
   api.fonksiyon("bildirim", { isletme: baglam.isletme, kategori, mesaj, kaynak: "mobil", hedef }).catch(() => {});
 }
 
-function kayitBildir(tablo, eylem, kayit, hedefKimlik = "") {
+// ayrinti: ne yapıldığı ("Tutar: 12.500 ₺ → 13.200 ₺" gibi); bildirimde kayıt adından sonra yazılır.
+function kayitBildir(tablo, eylem, kayit, hedefKimlik = "", ayrinti = "") {
   const [kategori, ad] = BILDIRIM[tablo] || [tablo, () => ""];
   const kim = String((kayit && ad(kayit)) || "").trim();
-  sahibeBildir(kategori, `${kim ? kim + " " : ""}kaydını ${eylem}`.trim(), hedefKimlik && BILDIRIM[tablo] ? `${tablo}/${hedefKimlik}` : "");
+  const mesaj = `${kim ? kim + " " : ""}kaydını ${eylem}`.trim() + (ayrinti ? `: ${ayrinti}` : "");
+  sahibeBildir(kategori, mesaj.slice(0, 295), hedefKimlik && BILDIRIM[tablo] ? `${tablo}/${hedefKimlik}` : "");
 }
 
 // id verilmezse yeni kayıt: degistir({}) kaydı üretir ("id" alanını kendisi koymazsa atanır).
@@ -317,18 +320,22 @@ export async function kayitKaydet(tablo, id, degistir, { bildirimsiz = false } =
       if (donemli && !String(yeni.id).startsWith("srv_")) yeni = dn.gorunumdenDon(yeni, null, secili, layout);
       const donen = await api.ekle(tablo, { isletme_id: baglam.isletme, id: yeni.id, data: yeni });
       if (!donen || !donen.length) throw new Error("Kayıt eklenemedi.");
-      if (!bildirimsiz) kayitBildir(tablo, "ekledi", yeni, yeni.id);
+      if (!bildirimsiz) kayitBildir(tablo, "ekledi", yeni, yeni.id, kayitOzeti(yeni));
       return yeni;
     }
     const s = await api.sorgu(`${tablo}?select=data,surum&${kimlikFiltresi(id)}&silindi=eq.false`);
     if (!s.length) throw new Error("Kayıt bulunamadı; başkası silmiş olabilir.");
     const orijinal = s[0].data;
-    let veri = donemli ? degistir(dn.ogrenciDonemeGetir(orijinal, secili, layout)) : degistir(JSON.parse(JSON.stringify(orijinal)));
+    // Karşılaştırma, kullanıcının gördüğü (dönemli öğrencilerde seçili dönemin) görünümü üzerinden yapılır
+    const onceki = donemli ? dn.ogrenciDonemeGetir(orijinal, secili, layout) : orijinal;
+    const eskiGorunum = JSON.parse(JSON.stringify(onceki));
+    let veri = donemli ? degistir(onceki) : degistir(JSON.parse(JSON.stringify(orijinal)));
+    const degisim = degisimOzeti(eskiGorunum, veri);
     if (donemli) veri = dn.gorunumdenDon(veri, orijinal, secili, layout);
     veri.id = id;
     const donen = await api.guncelle(tablo, `${kimlikFiltresi(id)}&surum=eq.${s[0].surum}`, { data: veri });
     if (!donen || !donen.length) throw new Error(CAKISMA);
-    if (!bildirimsiz) kayitBildir(tablo, "güncelledi", veri, id);
+    if (!bildirimsiz && degisim) kayitBildir(tablo, "güncelledi", veri, id, degisim);
     return veri;
   } finally {
     tabloTazele(tablo);
@@ -359,7 +366,7 @@ export async function kayitSil(tablo, id, { bildirimsiz = false } = {}) {
     if (!s.length) return;
     const donen = await api.guncelle(tablo, `${kimlikFiltresi(id)}&surum=eq.${s[0].surum}`, { silindi: true });
     if (!donen || !donen.length) throw new Error(CAKISMA);
-    if (!bildirimsiz) kayitBildir(tablo, "sildi", s[0].data);
+    if (!bildirimsiz) kayitBildir(tablo, "sildi", s[0].data, "", kayitOzeti(s[0].data));
   } finally {
     tabloTazele(tablo);
   }

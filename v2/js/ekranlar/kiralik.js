@@ -7,6 +7,7 @@ import { formAc, onayAc, ekleDugmesi, islemDugmeleri } from "../form.js";
 import { ciktiDugmeleri } from "../cikti.js";
 import { kiralikPdf, kiralikXlsx, gruplar, sadeBaslik } from "../cikti_kiralik.js";
 import * as kh from "../kiralik_hesap.js";
+import { degisimOzeti } from "../degisiklik.js";
 import { paraKesin, sayi, sayiYaz } from "../bicim.js";
 import { baslik as mb, etiket as me, duz, doldur } from "../metin.js";
 
@@ -56,8 +57,11 @@ export function bosalt() {
     let yazildi = false;
     for (const [id, b] of isler) {
       try {
-        await veri.kiralikPuantajYaz(b.arac, b.ay, b.indeks, (p) => bekleyeniUygula(p, b));
+        let degisim = "";
+        await veri.kiralikPuantajYaz(b.arac, b.ay, b.indeks, (p) => { const yeni = bekleyeniUygula(p, b); degisim = degisimOzeti(p, yeni); return yeni; });
         yazildi = true;
+        // Gün girişleri tek tek değil, kaydedilen puantaj başına tek bildirim olarak gider
+        if (degisim) veri.sahibeBildir("Kiralık Araç", `${[b.arac.ad, b.arac.firma].filter(Boolean).join(" · ")} puantajını güncelledi (${kh.ayAdi(b.ay)}): ${degisim}`.slice(0, 295), `kiralik_araclar/${b.arac.id}`);
       } catch (e) {
         toast(e.message, "hata");
         if (!bekleyen.has(id)) bekleyen.set(id, b);   // yeniden denenebilsin (bir sonraki girişte ya da elle)

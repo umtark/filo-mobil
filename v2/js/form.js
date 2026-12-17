@@ -1,6 +1,7 @@
 // Kayıt formları: alan tanımından alt panel üretir (ekle / düzenle / sil). Tüm ekranlar aynı formu kullanır.
 import { h, ikon, panelAc, toast, animOnay, segment } from "./ui.js";
 import { sayi, tarihCoz, isoTarih } from "./bicim.js";
+import { alanTanimla } from "./degisiklik.js";
 
 const iki = (n) => String(n).padStart(2, "0");
 // Masaüstü kayıtları tarihi "gg.aa.yyyy" tutar; tarih girişi ISO ("yyyy-aa-gg") çalışır.
@@ -86,6 +87,7 @@ function alanKur(a, deger) {
 // yan: iki alanı yan yana koymak için { yan: [alan, alan] }
 export function formAc({ baslik, alanlar, deger = {}, kaydet, sil, silMesaj = "Bu kayıt silinsin mi?", kaydetEtiket = "Kaydet" }) {
   const duz = alanlar.flatMap((a) => (a.yan ? a.yan : [a]));
+  duz.forEach(alanTanimla);   // değişiklik bildirimleri alan adlarını buradan okur
   const kurulu = new Map(duz.map((a) => [a.ad, alanKur(a, deger)]));
   const hata = h("p", { class: "hata-metin", role: "alert", hidden: true });
   const dugme = h("button", { class: "dugme birincil genis", type: "submit" }, kaydetEtiket);
