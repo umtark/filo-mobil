@@ -252,6 +252,9 @@ body.detay-acik { overflow: hidden; }
 .ay-cubugu { display: flex; align-items: center; justify-content: space-between; }
 .ay-cubugu strong { font-size: 17px; }
 .ay-adi { flex: 1; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; font-weight: 700; }
+.puantaj-secim { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.puantaj-secim .alan { flex: 1 1 180px; min-width: 0; }
+.puantaj-secim .dugme { min-height: 48px; }
 
 /* ── Kiralık araç puantajı: ayın takvimi (Pzt ilk gün), hafta sonları sarı ── */
 .kiralik-izgara { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 6px 0; }
