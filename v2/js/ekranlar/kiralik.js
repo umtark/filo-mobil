@@ -107,10 +107,17 @@ function firmaCipleri(firmalar) {
     secenekler.map(([k, ad]) => h("button", { class: "cip" + (durum.firma === k ? " secili" : ""), type: "button", "aria-pressed": String(durum.firma === k), onclick: () => { durum.firma = k; kokuYenile(); } }, ad)));
 }
 
-// Hazır puantajlar (Excel'deki düzenler): ilgili sekmede o firma yoksa tek dokunuşla eklenir. Havalimanı fiyatsız (sade), Tekno İzolasyon fiyatlı gelir puantajıdır.
+// Hazır puantajlar (Excel'deki düzenler ve Aralık 2026 rakamları): ilgili sekmede o firma yoksa tek dokunuşla eklenir. Havalimanı fiyatsız (sade), Tekno İzolasyon fiyatlı gelir puantajıdır.
+const TUM_GUNLER = (d) => Object.fromEntries(Array.from({ length: 31 }, (_, i) => [String(i + 1), d]));
 const SABLONLAR = {
-  puantaj: { firma: "Havalimanı", satirlar: [{ ad: "ANA ARAÇ (ARAÇ 1-33 S 5511)" }, { ad: "EK ARAÇ (ARAÇ 2-33 S 5674)" }, { ad: "GECE VARDİYASI(33 S 5674)" }] },
-  gelir: { firma: "Tekno İzolasyon", fiyat: 2550, satirlar: [{ ad: "33 S 5617", plaka: "33 S 5617" }, { ad: "33 S 5343", plaka: "33 S 5343" }, { ad: "MESAİLER" }] },
+  puantaj: {
+    firma: "Havalimanı", ay: "2026-12", satirlar: [
+      { ad: "ANA ARAÇ (ARAÇ 1-33 S 5511)", gunler: TUM_GUNLER(6) },
+      { ad: "EK ARAÇ (ARAÇ 2-33 S 5674)", gunler: { 1: 2, 2: 2, 4: 2, 5: 2, 7: 4, 8: 2, 13: 1, 14: 2, 15: 2, 16: 2 } },
+      { ad: "GECE VARDİYASI(33 S 5674)", gunler: {} },
+    ],
+  },
+  gelir: { firma: "Tekno İzolasyon", ay: "2026-12", fiyat: 2550, satirlar: [{ ad: "33 S 5617", plaka: "33 S 5617" }, { ad: "33 S 5343", plaka: "33 S 5343" }, { ad: "MESAİLER" }] },
 };
 
 async function sablonEkle(yon, araclar) {
@@ -119,9 +126,12 @@ async function sablonEkle(yon, araclar) {
   try {
     for (const r of s.satirlar) {
       sira += 1;
-      await veri.kayitKaydet(kh.ARAC_TABLOSU, null, () => ({ ...kh.yeniArac(yon, veri.yeniKimlik()), ad: r.ad, plaka: r.plaka || "", firma: s.firma, fiyat: s.fiyat || 0, sira }));
+      const arac = await veri.kayitKaydet(kh.ARAC_TABLOSU, null, () => ({ ...kh.yeniArac(yon, veri.yeniKimlik()), ad: r.ad, plaka: r.plaka || "", firma: s.firma, fiyat: s.fiyat || 0, sira }));
+      const gunler = kh.gunleriTemizle(r.gunler, s.ay);
+      if (Object.keys(gunler).length) await veri.kiralikPuantajYaz(arac, s.ay, {}, (p) => ({ ...p, gunler }));
     }
     durum.firma = "";
+    durum.ay = s.ay;
     toast(`${s.firma} puantajı eklendi`, "basari");
     await detayYenile({ kok: true });
   } catch (e) { toast(e.message, "hata"); }
