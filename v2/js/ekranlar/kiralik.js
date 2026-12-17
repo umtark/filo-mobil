@@ -100,11 +100,31 @@ function ayPaneli() {
     } }, "Göster")));
 }
 
-function secimAlani(etiket, secenekler, deger, degisti) {
-  const s = h("select", { class: "girdi", "aria-label": etiket }, secenekler.map(([k, ad]) => h("option", { value: k }, ad)));
-  s.value = deger;
-  s.addEventListener("change", () => degisti(s.value));
-  return h("label", { class: "alan" }, h("span", {}, etiket), s);
+// Firma / sayfa seçimi: üstte çipler; "Tümü" hepsini, bir firma yalnızca onun puantajını gösterir.
+function firmaCipleri(firmalar) {
+  const secenekler = [["", mb("kiralik_tum_firmalar")], ...firmalar.map((f) => [f, f])];
+  return h("div", { class: "cipler cipler-sar", role: "group", "aria-label": mb("kiralik_firma").replace(/:$/, "") },
+    secenekler.map(([k, ad]) => h("button", { class: "cip" + (durum.firma === k ? " secili" : ""), type: "button", "aria-pressed": String(durum.firma === k), onclick: () => { durum.firma = k; kokuYenile(); } }, ad)));
+}
+
+// Hazır puantajlar (Excel'deki düzenler): ilgili sekmede o firma yoksa tek dokunuşla eklenir. Havalimanı fiyatsız (sade), Tekno İzolasyon fiyatlı gelir puantajıdır.
+const SABLONLAR = {
+  puantaj: { firma: "Havalimanı", satirlar: [{ ad: "ANA ARAÇ (ARAÇ 1-33 S 5511)" }, { ad: "EK ARAÇ (ARAÇ 2-33 S 5674)" }, { ad: "GECE VARDİYASI(33 S 5674)" }] },
+  gelir: { firma: "Tekno İzolasyon", fiyat: 2550, satirlar: [{ ad: "33 S 5617", plaka: "33 S 5617" }, { ad: "33 S 5343", plaka: "33 S 5343" }, { ad: "MESAİLER" }] },
+};
+
+async function sablonEkle(yon, araclar) {
+  const s = SABLONLAR[yon];
+  let sira = Math.max(0, ...araclar.filter((a) => a.yon === yon).map((a) => sayi(a.sira)));
+  try {
+    for (const r of s.satirlar) {
+      sira += 1;
+      await veri.kayitKaydet(kh.ARAC_TABLOSU, null, () => ({ ...kh.yeniArac(yon, veri.yeniKimlik()), ad: r.ad, plaka: r.plaka || "", firma: s.firma, fiyat: s.fiyat || 0, sira }));
+    }
+    durum.firma = "";
+    toast(`${s.firma} puantajı eklendi`, "basari");
+    await detayYenile({ kok: true });
+  } catch (e) { toast(e.message, "hata"); }
 }
 
 // ── Ana ekran: Gider / Gelir ────────────────────────────────────────────────
@@ -116,6 +136,7 @@ export async function ciz(alt = "gider") {
   const firmalar = kh.firmalar(araclar, yon);
   if (durum.firma && !firmalar.includes(durum.firma)) durum.firma = "";
   const satirlar = kh.liste(araclar, indeks, yon, durum.ay, durum.firma || null);
+  const sablonYok = Boolean(SABLONLAR[yon]) && !firmalar.some((f) => kh.buyuk(f) === kh.buyuk(SABLONLAR[yon].firma));
   const o = kh.ozet(satirlar);
   const etiket = yon === "gider" ? me("kiralik_ozet_odenecek") : me("kiralik_ozet_tahsilat");
   const bilgi = (e, d, ton = "") => h("div", { class: "bilgi" }, h("span", { class: "bilgi-etiket" }, e), h("span", { class: "bilgi-deger " + ton }, d));
@@ -139,7 +160,8 @@ export async function ciz(alt = "gider") {
 
   return h("div", { class: "sayfa" },
     aySecici(),
-    firmalar.length > 0 && secimAlani(mb("kiralik_firma").replace(/:$/, ""), [["", mb("kiralik_tum_firmalar")], ...firmalar.map((f) => [f, f])], durum.firma, (v) => { durum.firma = v; kokuYenile(); }),
+    firmalar.length > 0 && firmaCipleri(firmalar),
+    yaz && sablonYok && h("button", { class: "dugme ikincil genis", type: "button", onclick: () => sablonEkle(yon, araclar) }, `${SABLONLAR[yon].firma} puantajını ekle`),
     ozet,
     segment([["kart", "Kartlar"], ["tablo", "Tablo"], ["liste", "Liste"]], durum.gorunum, (k) => { durum.gorunum = k; kokuYenile(); }),
     yaz && ekleDugmesi(duz("kiralik_btn_ekle"), () => aracFormu(null, yon, araclar)),

@@ -2,7 +2,7 @@
 // MapLibre/harita verisi yüklenemezse Leaflet + OpenStreetMap (vendor/leaflet) ile devam edilir. Kütüphaneler yalnızca harita açılınca yüklenir.
 // Aşağıdaki "sahne" katmanı iki kütüphaneyi aynı arayüze çevirir; ekranlar kütüphaneyi bilmez.
 // Veri: konum_son_listesi (her kullanıcının son konumu) ve konum_gecmisi (rota); ikisi de sunucuda yetki denetimli fonksiyonlardır.
-import { h, segment } from "./ui.js";
+import { h, panelAc } from "./ui.js";
 import * as api from "./api.js";
 import * as veri from "./veri.js";
 
@@ -146,11 +146,36 @@ function haritaEkrani(ustOgeler, kur) {
 }
 
 // Tek kullanıcı: son konum + seçilen günün rotası. Rota artımlı çekilir (yalnızca yeni noktalar).
+// Gün seçimi tek bir günü gösterir (örn. "3 gün önce" = o günün rotası); hazır seçeneklerin dışında herhangi bir tarih de seçilebilir.
+const GUN_SECENEKLERI = [[0, "Bugün"], [1, "Dün"], [3, "3 gün önce"], [7, "1 hafta önce"], [30, "1 ay önce"]];
+const tarihYaz = (d) => new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long" }).format(d);
+const tarihSaatYaz = (d) => new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(d);
+const yerelTarih = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 export function soforHaritasi(ad) {
   let gun = 0;
   let yenileDis = null;
   const secici = h("div", { class: "harita-secici" });
-  const cizSecici = () => secici.replaceChildren(segment([["0", "Bugün"], ["1", "Dün"], ["2", "2 gün önce"]], String(gun), (k) => { gun = Number(k); cizSecici(); if (yenileDis) yenileDis(true); }));
+  const sec = (n) => { gun = n; cizSecici(); if (yenileDis) yenileDis(true); };
+  const tarihSec = () => {
+    const girdi = h("input", { class: "girdi", type: "date", max: yerelTarih(new Date()), value: yerelTarih(gunBaslangici(gun)), "aria-label": "Tarih" });
+    const panel = panelAc("Tarih seç", h("form", { class: "form", onsubmit: (e) => {
+      e.preventDefault();
+      const [y, a, g] = girdi.value.split("-").map(Number);
+      if (!y) return;
+      const fark = Math.round((gunBaslangici(0) - new Date(y, a - 1, g)) / 86400000);
+      panel.kapat();
+      sec(Math.max(0, fark));
+    } }, h("label", { class: "alan" }, h("span", {}, "Konumunu görmek istediğiniz gün"), girdi), h("button", { class: "dugme birincil genis", type: "submit" }, "Göster")), { odak: false });
+  };
+  const cizSecici = () => {
+    const hazir = GUN_SECENEKLERI.some(([n]) => n === gun);
+    secici.replaceChildren(
+      h("div", { class: "cipler cipler-sar", role: "group", "aria-label": "Gün" },
+        ...GUN_SECENEKLERI.map(([n, etiket]) => h("button", { class: "cip" + (n === gun ? " secili" : ""), type: "button", "aria-pressed": String(n === gun), onclick: () => sec(n) }, etiket)),
+        h("button", { class: "cip" + (hazir ? "" : " secili"), type: "button", "aria-pressed": String(!hazir), onclick: tarihSec }, hazir ? "Tarih seç…" : tarihYaz(gunBaslangici(gun)))),
+      h("p", { class: "ipucu" }, "Konum, kullanıcı uygulamayı açıkken ve konum izni verilmişse yaklaşık 3 dakikada bir kaydedilir; kayıtlar 90 gün saklanır. Uygulama hiç açılmadığı günlerde kayıt olmaz. Bugünün konumu harita açıkken 20 saniyede bir kendiliğinden yenilenir."));
+  };
   cizSecici();
   return haritaEkrani([secici], async (sahne, durumYaz) => {
     let isaretci = null, cizgi = null, baslangicNokta = null, noktalar = [], sonZaman = null, ilk = true;
@@ -175,8 +200,9 @@ export function soforHaritasi(ad) {
         durumYaz(`${canli ? "Konum paylaşılıyor" : "Mesai dışı"} · son konum ${saat(new Date(s.zaman))} (${gecenYaz(sn)})${s.hiz != null ? ` · ${Math.round(s.hiz)} km/sa` : ""}`);
       } else if (gun !== 0) {
         if (isaretci) { isaretci.kaldir(); isaretci = null; }
-        durumYaz(noktalar.length ? `${noktalar.length} rota noktası` : "Bu gün için konum kaydı yok");
-      } else durumYaz("Henüz konum paylaşılmadı. Kullanıcı uygulamayı yeni sürümle açıp konum iznini vermeli.");
+        const son = s && s.zaman ? ` En son kayıt: ${tarihSaatYaz(new Date(s.zaman))}.` : "";
+        durumYaz(noktalar.length ? `${tarihYaz(gunBaslangici(gun))} · ${noktalar.length} rota noktası` : `${tarihYaz(gunBaslangici(gun))} için konum kaydı yok.${son}`);
+      } else durumYaz("Bugün henüz konum alınmadı. Kullanıcı uygulamayı (güncel sürümle) açıp konum iznini verdiğinde burada görünür.");
       if (ilk && (isaretci || noktalar.length)) {
         ilk = false;
         const hedefler = [...noktalar]; if (isaretci) hedefler.push(isaretci.nokta());

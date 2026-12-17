@@ -99,7 +99,7 @@ function formPaneli(uye, yenile) {
     h("label", { class: "alan" }, h("span", {}, "Kullanıcı adı"), ad),
     h("label", { class: "alan" }, h("span", {}, "Şifre"), parolaAlani(parola)),
     tipAlani, soforAlani, izinAlani, bildirimAlani, konumDugmesi, personelDugmesi, lisansDugmesi, mesaj, kaydet, sil);
-  const panel = panelAc(yeni ? duz("kullanici_yeni_ekle") : uye.ad, form);
+  const panel = panelAc(yeni ? duz("kullanici_yeni_ekle") : uye.ad, form, { odak: yeni });   // var olan kullanıcıda klavye kendiliğinden açılmaz
 }
 
 // Son nabzı 2 dakikadan yeni olan (ve oturumu bu cihazda açık olan) kullanıcı çevrimiçi sayılır; masaüstü de nabız gönderir.

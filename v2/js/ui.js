@@ -88,7 +88,8 @@ export function toast(mesaj, tur = "") {
 }
 
 // ── Alt panel ───────────────────────────────────────────────────────────────
-export function panelAc(baslik, icerik) {
+// odak: false ise ilk alana otomatik odaklanılmaz (telefonda klavye açılıp uzun formun kaydırılmasını engellemesin).
+export function panelAc(baslik, icerik, { odak = true } = {}) {
   const kapat = () => { arka.remove(); document.removeEventListener("keydown", tus); };
   const tus = (e) => { if (e.key === "Escape") kapat(); };
   const arka = h("div", { class: "arka", onclick: (e) => { if (e.target === arka) kapat(); } },
@@ -98,7 +99,7 @@ export function panelAc(baslik, icerik) {
   document.body.append(arka);
   document.addEventListener("keydown", tus);
   const ilk = arka.querySelector("input, select, textarea");
-  if (ilk) setTimeout(() => ilk.focus(), 60);
+  if (ilk && odak) setTimeout(() => ilk.focus(), 60);
   return { kapat, arka };
 }
 
