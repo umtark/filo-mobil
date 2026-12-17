@@ -23,6 +23,7 @@ const birimEtiketi = (sade) => (sade ? me("kiralik_toplam") : me("kiralik_col_se
 // Gün girişleri ekranda anında görünür, kısa bir bekleyişten sonra (aynı aracın birkaç gününü art arda girerken tek istek) kaydedilir. Bekleyenler ekran yeniden
 // çizilse bile korunur ve gösterilen verinin üzerine uygulanır.
 const bekleyen = new Map();   // puantaj kimliği -> { arac, ay, indeks, gunler: Map(gün -> sefer), alanlar }
+const yazilan = new Map();    // kaydedilmekte olanlar: yazım sürerken ekran yeniden çizilirse rakamlar eskiye dönmesin
 let zamanlayici = null;
 let yazim = Promise.resolve();
 
@@ -33,7 +34,7 @@ const bekleyeniUygula = (p, b) => {
 };
 
 function bekleyenleriGoster(araclar, indeks) {
-  for (const b of bekleyen.values()) {
+  for (const b of [...yazilan.values(), ...bekleyen.values()]) {
     const arac = araclar.find((a) => a.id === b.arac.id) || b.arac;
     (indeks[arac.id] ||= {})[b.ay] = bekleyeniUygula(kh.puantajHazirla(arac, indeks, b.ay), b);
   }
@@ -56,6 +57,7 @@ export function bosalt() {
     bekleyen.clear();
     let yazildi = false;
     for (const [id, b] of isler) {
+      yazilan.set(id, b);
       try {
         let degisim = "";
         await veri.kiralikPuantajYaz(b.arac, b.ay, b.indeks, (p) => { const yeni = bekleyeniUygula(p, b); degisim = degisimOzeti(p, yeni); return yeni; });
@@ -65,6 +67,8 @@ export function bosalt() {
       } catch (e) {
         toast(e.message, "hata");
         if (!bekleyen.has(id)) bekleyen.set(id, b);   // yeniden denenebilsin (bir sonraki girişte ya da elle)
+      } finally {
+        yazilan.delete(id);
       }
     }
     if (yazildi) kokuYenile();   // alttaki liste güncel tutarı göstersin
@@ -164,6 +168,9 @@ async function sablonEkle(yon, araclar) {
     await detayYenile({ kok: true });
   } catch (e) { toast(e.message, "hata"); }
 }
+
+// Satır adına / fiyata dokununca aracın ayrıntısı açılır: o ayın fiyatı, KDV, tevkifat, yakıt ve not buradan güncellenir.
+const aracAc = (arac) => detayAc(arac.ad, () => detay(arac.id));
 
 // ── Ana ekran: seçili puantaj ───────────────────────────────────────────────
 export async function ciz() {
@@ -291,9 +298,9 @@ function puantajTablosu(satirlar, indeks, yon, yaz, ek = {}) {
     h("th", { class: "kt-sefer" }, kh.buyuk(birimEtiketi(sade))), !sade && h("th", {}, me("kiralik_col_fiyat")), !sade && h("th", { class: "kt-tutar" }, yon === "gider" ? me("kiralik_col_tutar_gider") : me("kiralik_col_tutar")));
 
   const govde = satirlar.map((s) => {
-    const r = { arac: s.arac, gunler: new Map(), sefer: h("td", { class: "kt-sefer" }), fiyat: h("td", { class: "kt-fiyat" }), tutar: h("td", { class: "kt-tutar" }) };
+    const r = { arac: s.arac, gunler: new Map(), sefer: h("td", { class: "kt-sefer" }), fiyat: h("td", { class: "kt-fiyat tikla", title: "Fiyatı düzenle", onclick: () => aracAc(s.arac) }), tutar: h("td", { class: "kt-tutar" }) };
     satirRefleri.push(r);
-    const tr = h("tr", {}, h("th", { class: "kt-ad", scope: "row" }, s.arac.ad + (s.arac.aktif === false ? " (pasif)" : "")), !sade && h("td", { class: "kt-plaka" }, s.arac.plaka || "-"),
+    const tr = h("tr", {}, h("th", { class: "kt-ad tikla", scope: "row", title: "Fiyat ve ayar", onclick: () => aracAc(s.arac) }, s.arac.ad + (s.arac.aktif === false ? " (pasif)" : "")), !sade && h("td", { class: "kt-plaka" }, s.arac.plaka || "-"),
       Array.from({ length: n }, (_, i) => {
         const g = i + 1, dugme = h("button", { class: "kt-hucre", type: "button", disabled: !yaz, onclick: () => gunYaz(r, g) }, "0");
         r.gunler.set(g, dugme);
@@ -310,7 +317,7 @@ function puantajTablosu(satirlar, indeks, yon, yaz, ek = {}) {
   const kap = h("div", { class: "kiralik-tablo-kap", role: "region", tabindex: "0", "aria-label": `${kh.ayAdi(ay)} puantaj tablosu`, onscroll: () => { tabloKaydirma = kap.scrollLeft; } }, tablo);
   requestAnimationFrame(() => { kap.scrollLeft = tabloKaydirma; });
   return kart(h("div", { class: "kiralik-tablo-baslik" }, ek.baslik || `${kh.buyuk(kh.ayAdi(ay))} PUANTAJ`),
-    yaz && !ek.ipucuYok && h("p", { class: "ipucu" }, sade ? "Önce rakamı seçin, sonra gün hücrelerine dokunun. Aynı hücreye tekrar dokunmak sıfırlar." : "Önce sefer sayısını seçin, sonra gün hücrelerine dokunun. Aynı hücreye tekrar dokunmak sıfırlar."), yaz && !ek.ipucuYok && boyamaSecici(sade), kap);
+    yaz && !ek.ipucuYok && h("p", { class: "ipucu" }, sade ? "Önce rakamı seçin, sonra gün hücrelerine dokunun. Aynı hücreye tekrar dokunmak sıfırlar." : "Önce sefer sayısını seçin, sonra gün hücrelerine dokunun. Aynı hücreye tekrar dokunmak sıfırlar. Fiyat, KDV ve tevkifatı değiştirmek için satır adına ya da fiyata dokunun."), yaz && !ek.ipucuYok && boyamaSecici(sade), kap);
 }
 
 // Sade puantaj: her firma/sayfa başlığı kendi tablosu ve genel toplamıyla gösterilir; rakam seçici hepsi için bir kez çıkar.
@@ -357,7 +364,7 @@ function puantajKartlari(satirlar, indeks, yon, yaz, ek = {}) {
   };
 
   const kartlar = satirlar.map((s) => {
-    const r = { arac: s.arac, gunler: new Map(), sefer: h("strong"), fiyat: h("span", { class: "soluk" }), tutar: h("strong", { class: "kk-tutar" }) };
+    const r = { arac: s.arac, gunler: new Map(), sefer: h("strong"), fiyat: h("button", { class: "cip kk-fiyat", type: "button", "aria-label": "Fiyat ve ayarı düzenle", onclick: () => aracAc(s.arac) }), tutar: h("strong", { class: "kk-tutar" }) };
     refler.push(r);
     const izgara = h("div", { class: "kiralik-izgara", role: "grid", "aria-label": `${s.arac.ad} ${kh.ayAdi(ay)} günlük sefer sayıları` });
     kh.GUNLER.forEach((g) => izgara.append(h("span", { class: "kiralik-baslik" }, g)));
@@ -370,7 +377,7 @@ function puantajKartlari(satirlar, indeks, yon, yaz, ek = {}) {
     }
     satirYaz(r);
     return h("div", { class: "kart kiralik-kart" },
-      h("div", { class: "kk-ust" }, h("strong", { class: "kk-ad" }, s.arac.ad + (s.arac.aktif === false ? " (pasif)" : "")), !sade && h("span", { class: "soluk" }, s.arac.plaka || "-")),
+      h("div", { class: "kk-ust" }, h("strong", { class: "kk-ad tikla", onclick: () => aracAc(s.arac) }, s.arac.ad + (s.arac.aktif === false ? " (pasif)" : "")), !sade && h("span", { class: "soluk" }, s.arac.plaka || "-")),
       !sade && r.fiyat, izgara,
       h("div", { class: "kk-alt" }, h("span", {}, `${birimEtiketi(sade)}: `, r.sefer), !sade && r.tutar));
   });
@@ -378,7 +385,7 @@ function puantajKartlari(satirlar, indeks, yon, yaz, ek = {}) {
 
   return h("div", { class: "kiralik-kartlar" },
     h("div", { class: "kiralik-tablo-baslik" }, ek.baslik || `${kh.buyuk(kh.ayAdi(ay))} PUANTAJ`),
-    yaz && !ek.ipucuYok && h("p", { class: "ipucu" }, sade ? "Önce rakamı seçin, sonra gün kutularına dokunun. Aynı güne tekrar dokunmak sıfırlar." : "Önce sefer sayısını seçin, sonra gün kutularına dokunun. Aynı güne tekrar dokunmak sıfırlar."),
+    yaz && !ek.ipucuYok && h("p", { class: "ipucu" }, sade ? "Önce rakamı seçin, sonra gün kutularına dokunun. Aynı güne tekrar dokunmak sıfırlar." : "Önce sefer sayısını seçin, sonra gün kutularına dokunun. Aynı güne tekrar dokunmak sıfırlar. Fiyatı değiştirmek için kartın üstündeki fiyat düğmesine dokunun."),
     yaz && !ek.ipucuYok && h("div", { class: "kk-secici" }, boyamaSecici(sade)),
     kartlar,
     h("div", { class: "kiralik-toplam" }, h("span", {}, sade ? kh.buyuk(me("kiralik_genel_toplam")) : "TOPLAM"), sade ? toplamSefer : [h("span", {}, `${me("kiralik_col_sefer")}: `, toplamSefer), toplamTutar]));

@@ -26,7 +26,7 @@ const kopyaAnahtari = (tablo) => {
 export const kopyalariSil = () => { const k = api.kullanici(); return k ? kalici.sil(`${k.id}|`) : Promise.resolve(); };
 
 // Tablo verisi bayatladı: bir sonraki okuma tamamını değil yalnızca değişenleri indirir.
-const bayatla = (...tablolar) => { for (const t of tablolar) { const d = hamDepo.get(t); if (d) d.bayat = true; izlenen.delete(t); } };
+const bayatla = (...tablolar) => { for (const t of tablolar) { const d = hamDepo.get(t); if (d) { d.bayat = true; d.nesil = (d.nesil || 0) + 1; } izlenen.delete(t); } };
 
 export function onbellekTemizle() { onbellek.clear(); izlenen.clear(); hamDepo.clear(); }
 export const onbellekEskit = () => { for (const t of hamDepo.keys()) bayatla(t); onbellek.clear(); };   // veriler korunur, bir sonraki açılışta artımlı tazelenir
@@ -178,6 +178,7 @@ async function hamYukle(tablo) {
   if (d.t && !d.bayat && Date.now() - d.t < SURE) return d.liste;
   if (d.surucu) return d.surucu;
   d.surucu = (async () => {
+    const nesil = d.nesil || 0;
     const kopya = kopyaAnahtari(tablo);
     if (kopya && !d.imlec) {   // uygulama yeni açıldı: cihazdaki kopyadan başlanır, yalnızca değişenler indirilir
       const k = await kalici.oku(kopya);
@@ -203,9 +204,11 @@ async function hamYukle(tablo) {
       }
     }
     d.imlec = temel || d.imlec;
-    d.bayat = false;
-    d.t = Date.now();
-    if (temel !== null) izlenen.set(tablo, temel);
+    // Okuma sürerken kayıt yazıldıysa (bayatla çağrıldıysa) bu sonuç eskidir: önbellek taze sayılmaz, sonraki okuma yeniden çeker (yazılan rakam eskiye dönmesin)
+    const eskidi = (d.nesil || 0) !== nesil;
+    d.bayat = eskidi;
+    d.t = eskidi ? 1 : Date.now();
+    if (temel !== null && !eskidi) izlenen.set(tablo, temel);
     if (kopya && degisti) kalici.yaz(kopya, { liste: d.liste, imlec: d.imlec, tam: d.tam });
     return d.liste;
   })();

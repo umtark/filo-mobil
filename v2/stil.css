@@ -298,6 +298,8 @@ body.detay-acik { overflow: hidden; }
 .kiralik-tablo .kt-sefer { background: color-mix(in srgb, #93c5fd 30%, var(--yuzey)); font-weight: 700; min-width: 56px; }
 .kiralik-tablo .kt-tutar { background: color-mix(in srgb, #fb923c 30%, var(--yuzey)); font-weight: 700; text-align: right; min-width: 110px; }
 .kiralik-tablo .kt-fiyat { min-width: 130px; font-size: 12px; }
+.kiralik-tablo .tikla, .kk-ad.tikla { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.kk-fiyat { align-self: flex-start; }
 .kiralik-tablo tfoot th, .kiralik-tablo tfoot td { position: sticky; bottom: 0; background: #dc2626; color: #fff; font-weight: 800; }
 .kiralik-tablo tfoot th.kt-ad { z-index: 3; background: #dc2626; }
 .kiralik-tablo tfoot .kt-sefer, .kiralik-tablo tfoot .kt-tutar { background: #dc2626; color: #fff; }
