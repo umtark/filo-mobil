@@ -43,7 +43,9 @@ export function fiyatEtiketi(fiyat, kdvOrani = 0, tevkifat = 0) {
   return m;
 }
 
-export const yeniArac = (yon, id) => ({ id, yon: YONLER.includes(yon) ? yon : "gider", ad: "", plaka: "", firma: "", fiyat: 0, kdv_orani: 0, tevkifat: 0, odeme_gecikme: 1, sira: 0, aktif: true, not: "" });
+export const yeniArac = (yon, id) => ({ id, yon: YONLER.includes(yon) ? yon : "gider", ad: "", plaka: "", firma: "", fiyat: 0, kdv_orani: 0, tevkifat: 0, odeme_gecikme: 1, sira: 0, aktif: true, not: "", odeme_takibi: true });
+// Ödeme/tahsilat takibi kapalı kayıtlar yalnızca tablodur (örn. Tekno İzolasyon): ödeme/tahsilat planına girmez. Alanı olmayan eski kayıtlar takipli sayılır.
+export const takipMi = (arac) => arac.odeme_takibi !== false;
 export const puantajId = (aracId, ay) => `${aracId}_${ay}`;
 
 // Ayın günleri dışındakileri ve sıfır/boş değerleri atar.
@@ -105,7 +107,11 @@ export function puantajlar(araclar) {
     const satirlar = yonunkiler(araclar, yon);
     const adlar = [...new Set(satirlar.map((a) => String(a.firma || "")))].sort((a, b) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b, "tr")));
     if (!adlar.length && yon !== "puantaj") adlar.push("");
-    for (const firma of adlar) sonuc.push({ yon, firma, anahtar: puantajAnahtari(yon, firma), ad: firma || VARSAYILAN_AD[yon], tur: TUR_ETIKETI[yon] });
+    for (const firma of adlar) {
+      const satirlarF = satirlar.filter((a) => String(a.firma || "") === firma);
+      const takip = !satirlarF.length || satirlarF.some(takipMi);
+      sonuc.push({ yon, firma, anahtar: puantajAnahtari(yon, firma), ad: firma || VARSAYILAN_AD[yon], takip, tur: takip ? TUR_ETIKETI[yon] : "Tablo" });
+    }
   }
   return sonuc;
 }
@@ -117,7 +123,7 @@ export function ozet(satirlar) {
 
 // Bir ayda ödenecek (gider) ya da tahsil edilecek (gelir) tutarlar: her aracın kendi ödeme gecikmesi kadar önceki ayın puantajı.
 export function odemePlani(araclar, indeks, yon, odemeAy) {
-  return yonunkiler(araclar, yon).map((a) => satir(a, indeks, ayEkle(odemeAy, -Math.max(0, Math.trunc(sayi(a.odeme_gecikme ?? 1)))))).filter((s) => s.sefer > 0 || s.tutar > 0);
+  return yonunkiler(araclar, yon).filter(takipMi).map((a) => satir(a, indeks, ayEkle(odemeAy, -Math.max(0, Math.trunc(sayi(a.odeme_gecikme ?? 1)))))).filter((s) => s.sefer > 0 || s.tutar > 0);
 }
 
 // Ay kaydını döndürür; yoksa fiyat, KDV ve tevkifat önceki aydan/araçtan kopyalanarak boş bir kayıt kurulur (henüz kaydedilmez).

@@ -116,7 +116,7 @@ function puantajCipleri(liste, secili, yaz, araclar) {
     yaz && h("button", { class: "cip", type: "button", onclick: () => yeniPuantajPaneli(araclar) }, ikon("arti", 16), " Yeni puantaj"));
 }
 
-const TURLER = [["gider", "Gider (ödediklerimiz)"], ["gelir", "Gelir (bize ödenenler)"], ["puantaj", "Sadece rakam"]];
+const TURLER = [["gider", "Gider (ödediklerimiz)"], ["gelir", "Gelir (bize ödenenler)"], ["tablo", "Tablo (ödeme takibi yok)"], ["puantaj", "Sadece rakam"]];
 
 // Yeni puantaj: ad ve tür seçilir, ardından ilk satırı eklenir (puantaj, satırları olunca üst başlıkta görünür).
 function yeniPuantajPaneli(araclar) {
@@ -125,17 +125,18 @@ function yeniPuantajPaneli(araclar) {
   const hata = h("p", { class: "hata-metin", role: "alert", hidden: true });
   const turAlani = h("div", { class: "alan" });
   const turCiz = () => turAlani.replaceChildren(h("span", {}, "Puantaj türü"), segment(TURLER, tur, (k) => { tur = k; turCiz(); }),
-    h("p", { class: "ipucu" }, tur === "puantaj" ? "Fiyatsızdır: yalnızca günlük rakamlar girilir, satır ve genel toplam çıktı alınır." : "Fiyat, KDV ve tevkifata göre ay tutarı hesaplanır."));
+    h("p", { class: "ipucu" }, tur === "puantaj" ? "Fiyatsızdır: yalnızca günlük rakamlar girilir, satır ve genel toplam çıktı alınır." : tur === "tablo" ? "Fiyatlı tablodur (sefer, fiyat, tutar, toplam); ödeme/tahsilat takibi ve planı yoktur, rakamlar sunum içindir." : "Fiyat, KDV ve tevkifata göre ay tutarı hesaplanır."));
   turCiz();
   const panel = panelAc("Yeni puantaj", h("form", { class: "form", onsubmit: (e) => {
     e.preventDefault();
     const firma = ad.value.trim();
     if (!firma) { hata.textContent = "Puantaj adını yazın."; hata.hidden = false; return; }
-    const var_ = kh.puantajlar(araclar).find((p) => p.yon === tur && kh.buyuk(p.firma) === kh.buyuk(firma));
+    const yon = tur === "tablo" ? "gelir" : tur;
+    const var_ = kh.puantajlar(araclar).find((p) => p.yon === yon && kh.buyuk(p.firma) === kh.buyuk(firma));
     panel.kapat();
     if (var_) { durum.secim = var_.anahtar; toast("Bu puantaj zaten var", ""); kokuYenile(); return; }
-    durum.secim = kh.puantajAnahtari(tur, firma);
-    aracFormu(null, tur, araclar, false, { firma });
+    durum.secim = kh.puantajAnahtari(yon, firma);
+    aracFormu(null, yon, araclar, false, { firma, odeme_takibi: tur !== "tablo" });
   } }, h("label", { class: "alan" }, h("span", {}, "Puantaj adı"), ad), turAlani, hata, h("button", { class: "dugme birincil genis", type: "submit" }, "Devam: ilk satırı ekle")), { odak: false });
 }
 
@@ -149,7 +150,7 @@ const SABLONLAR = {
       { ad: "GECE VARDİYASI(33 S 5674)", gunler: {} },
     ],
   },
-  gelir: { firma: "Tekno İzolasyon", ay: "2026-12", fiyat: 2550, satirlar: [{ ad: "33 S 5617", plaka: "33 S 5617" }, { ad: "33 S 5343", plaka: "33 S 5343" }, { ad: "MESAİLER" }] },
+  gelir: { firma: "Tekno İzolasyon", ay: "2026-12", fiyat: 2550, takipsiz: true, satirlar: [{ ad: "33 S 5617", plaka: "33 S 5617" }, { ad: "33 S 5343", plaka: "33 S 5343" }, { ad: "MESAİLER" }] },
 };
 
 async function sablonEkle(yon, araclar) {
@@ -158,7 +159,7 @@ async function sablonEkle(yon, araclar) {
   try {
     for (const r of s.satirlar) {
       sira += 1;
-      const arac = await veri.kayitKaydet(kh.ARAC_TABLOSU, null, () => ({ ...kh.yeniArac(yon, veri.yeniKimlik()), ad: r.ad, plaka: r.plaka || "", firma: s.firma, fiyat: s.fiyat || 0, sira }));
+      const arac = await veri.kayitKaydet(kh.ARAC_TABLOSU, null, () => ({ ...kh.yeniArac(yon, veri.yeniKimlik()), ad: r.ad, plaka: r.plaka || "", firma: s.firma, fiyat: s.fiyat || 0, sira, ...(s.takipsiz ? { odeme_takibi: false } : {}) }));
       const gunler = kh.gunleriTemizle(r.gunler, s.ay);
       if (Object.keys(gunler).length) await veri.kiralikPuantajYaz(arac, s.ay, {}, (p) => ({ ...p, gunler }));
     }
@@ -183,7 +184,7 @@ export async function ciz() {
   const satirlar = kh.liste(araclar, indeks, yon, durum.ay, firma);
   const eksikSablonlar = Object.keys(SABLONLAR).filter((y) => !liste.some((p) => p.yon === y && kh.buyuk(p.firma) === kh.buyuk(SABLONLAR[y].firma)));
   const o = kh.ozet(satirlar);
-  const etiket = yon === "gider" ? me("kiralik_ozet_odenecek") : me("kiralik_ozet_tahsilat");
+  const etiket = !secili.takip ? "Toplam tutar" : yon === "gider" ? me("kiralik_ozet_odenecek") : me("kiralik_ozet_tahsilat");
   const bilgi = (e, d, ton = "") => h("div", { class: "bilgi" }, h("span", { class: "bilgi-etiket" }, e), h("span", { class: "bilgi-deger " + ton }, d));
 
   const ozet = sade
@@ -197,7 +198,7 @@ export async function ciz() {
   const kayitlar = satirlar.length
     ? kart(h("div", { class: "liste liste-sakin" }, satirlar.map((s) => satir({
       baslik: s.arac.ad + (s.arac.aktif === false ? " (pasif)" : ""),
-      alt: sade ? [s.arac.firma].filter(Boolean).join(" · ") : [s.arac.plaka, kh.fiyatEtiketi(s.fiyat, s.kdv_orani, s.tevkifat), `Ödeme: ${kh.ayAdi(s.odemeAy)}`].filter(Boolean).join(" · "),
+      alt: sade ? [s.arac.firma].filter(Boolean).join(" · ") : [s.arac.plaka, kh.fiyatEtiketi(s.fiyat, s.kdv_orani, s.tevkifat), kh.takipMi(s.arac) && `Ödeme: ${kh.ayAdi(s.odemeAy)}`].filter(Boolean).join(" · "),
       sag: sade ? sayiYaz(s.sefer) : paraKesin(s.tutar), sagAlt: sade ? "" : `${sayiYaz(s.sefer)} ${me("kiralik_col_sefer").toLocaleLowerCase("tr")}`,
       onclick: () => detayAc(s.arac.ad, () => detay(s.arac.id)), kayit: `kiralik_araclar/${s.arac.id}`,
     }))))
@@ -209,11 +210,11 @@ export async function ciz() {
     yaz && eksikSablonlar.map((y) => h("button", { class: "dugme ikincil genis", type: "button", onclick: () => sablonEkle(y, araclar) }, `${SABLONLAR[y].firma} puantajını ekle (Aralık 2026 rakamlarıyla)`)),
     ozet,
     segment([["kart", "Kartlar"], ["tablo", "Tablo"], ["liste", "Liste"]], durum.gorunum, (k) => { durum.gorunum = k; kokuYenile(); }),
-    yaz && ekleDugmesi(duz("kiralik_btn_ekle"), () => aracFormu(null, yon, araclar, false, { firma })),
+    yaz && ekleDugmesi(duz("kiralik_btn_ekle"), () => aracFormu(null, yon, araclar, false, { firma, odeme_takibi: secili.takip })),
     h("div", { class: "cikti-grup" },
       ciktiDugmeleri({ dosya: `kiralik_${yon}_${durum.ay}`, pdf: { ad: duz("kiralik_btn_pdf"), yatay: true, altSol: mb("kiralik_pdf_baslik"), uret: (c) => kiralikPdf(c, { ay: durum.ay, yon, satirlar }) } }),
       ciktiDugmeleri({ dosya: `kiralik_${yon}_${durum.ay}`, xlsx: { ad: duz("kiralik_btn_xlsx"), uret: (c) => kiralikXlsx(c, { ay: durum.ay, yon, satirlar }) } }),
-      !sade && h("button", { class: "dugme ikincil kucuk", type: "button", onclick: () => planPaneli(yon, araclar, indeks) }, ikon("takvim", 18), duz(yon === "gider" ? "kiralik_plan_gider" : "kiralik_plan_gelir"))),
+      !sade && secili.takip && h("button", { class: "dugme ikincil kucuk", type: "button", onclick: () => planPaneli(yon, araclar, indeks) }, ikon("takvim", 18), duz(yon === "gider" ? "kiralik_plan_gider" : "kiralik_plan_gelir"))),
     durum.gorunum === "liste" || !satirlar.length ? kayitlar : sade ? sadeGruplar(satirlar, indeks, yaz, durum.gorunum) : durum.gorunum === "kart" ? puantajKartlari(satirlar, indeks, yon, yaz) : puantajTablosu(satirlar, indeks, yon, yaz));
 }
 
@@ -267,7 +268,8 @@ let tabloKaydirma = 0;   // yazım sonrası ekran yeniden çizilse de tablo kald
 
 function puantajTablosu(satirlar, indeks, yon, yaz, ek = {}) {
   const ay = durum.ay, n = kh.gunSayisi(ay), sade = kh.sadeMi(yon);
-  const toplamAd = kh.buyuk(sade ? me("kiralik_genel_toplam") : yon === "gider" ? me("kiralik_ozet_odenecek") : me("kiralik_ozet_tahsilat"));
+  const takip = satirlar.some((s) => kh.takipMi(s.arac));
+  const toplamAd = kh.buyuk(sade ? me("kiralik_genel_toplam") : !takip ? "Toplam tutar" : yon === "gider" ? me("kiralik_ozet_odenecek") : me("kiralik_ozet_tahsilat"));
   const satirRefleri = [];
   const toplamSefer = h("td", { class: "kt-sefer" }), toplamTutar = h("td", { class: "kt-tutar", colspan: "2" });
   const toplamlariYaz = () => {
@@ -460,7 +462,7 @@ async function detay(aracId) {
     kart(
       h("p", { class: "soluk" }, (sade ? [arac.firma] : [arac.plaka, arac.firma]).filter(Boolean).join(" · ")),
       h("p", { class: "kart-etiket" }, `${sade ? me("kiralik_toplam") : yonuOku(arac) === "gider" ? me("kiralik_ozet_odenecek") : me("kiralik_ozet_tahsilat")} · ${kh.ayAdi(ay)}`), sade ? h("p", { class: "buyuk-sayi" }, sefer) : tutar,
-      !sade && bilgi(me("kiralik_col_sefer"), sefer), !sade && bilgi(me("kiralik_col_fiyat"), fiyat), !sade && bilgi(me("kiralik_odeme_zamani"), odeme)),
+      !sade && bilgi(me("kiralik_col_sefer"), sefer), !sade && bilgi(me("kiralik_col_fiyat"), fiyat), !sade && kh.takipMi(arac) && bilgi(me("kiralik_odeme_zamani"), odeme)),
     kart(h("h3", {}, mb("kiralik_gunluk_sefer").replace(/:$/, "")), yaz && h("p", { class: "ipucu" }, sade ? "Önce rakamı seçin, sonra günlere dokunun. Aynı güne tekrar dokunmak sıfırlar." : "Önce sefer sayısını seçin, sonra günlere dokunun. Aynı güne tekrar dokunmak sıfırlar."), yaz && secenekler, izgara,
       yaz && h("div", { class: "dugme-sirasi" },
         h("button", { class: "dugme ikincil kucuk", type: "button", onclick: () => doldur_(true) }, duz("kiralik_menu_is_gunu")),
@@ -481,7 +483,7 @@ function aracFormu(arac, yonu, araclar, detaydan = false, ilk = {}) {
   const sade = kh.sadeMi(yonu);
   const sira = arac ? kh.yeniArac(yonu, "").sira : Math.max(0, ...araclar.filter((a) => a.yon === yonu).map((a) => sayi(a.sira))) + 1;
   formAc({
-    baslik: mb("kiralik_dlg_baslik"), deger: { ...k, sira: arac ? k.sira : sira, tevkifat: String(k.tevkifat || 0) },
+    baslik: mb("kiralik_dlg_baslik"), deger: { ...k, sira: arac ? k.sira : sira, tevkifat: String(k.tevkifat || 0), odeme_takibi: kh.takipMi(k) },
     alanlar: sade ? [
       { ad: "ad", etiket: me("kiralik_satir_adi"), zorunlu: true, buyuk: false, yerTutucu: "Örn. ANA ARAÇ (ARAÇ 1-33 S 5511)" },
       { ad: "firma", etiket: me("kiralik_firma_sade"), liste: kh.firmalar(araclar, yonu), ipucu: "Çıktıda sayfa başlığı olur: HAVALİMANI PUANTAJ ARALIK 2026" },
@@ -494,6 +496,7 @@ function aracFormu(arac, yonu, araclar, detaydan = false, ilk = {}) {
       { yan: [{ ad: "tevkifat", etiket: me("kiralik_tevkifat"), tur: "secim", bos: false, secenekler: kh.TEVKIFAT_SECENEKLERI.map(([v, ad]) => [String(v), ad]) },
         { ad: "odeme_gecikme", etiket: `${me("kiralik_odeme_zamani")} (${mb("kiralik_ay_sonra").trim()})`, tur: "sayi", tamSayi: true, sifirGoster: true, ipucu: mb("kiralik_gecikme_ipucu") }] },
       { ad: "sira", etiket: me("kiralik_sira"), tur: "sayi", tamSayi: true, sifirGoster: true },
+      { ad: "odeme_takibi", etiket: "Ödeme/tahsilat planına dahil et (kapalıysa yalnızca tablo)", tur: "onay" },
       { ad: "aktif", etiket: mb("kiralik_aktif"), tur: "onay" },
       { ad: "not", etiket: me("kiralik_not"), tur: "uzun", satir: 2 },
     ],
