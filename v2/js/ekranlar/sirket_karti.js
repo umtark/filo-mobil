@@ -1,9 +1,10 @@
 // Şirket Kartı (masaüstündeki "Şirket Kartı" sayfasının aynısı): şirketin kartı olmadığı için personelin şahsi kartıyla yapılan harcamaların defteri.
 // Harcama borcu artırır, ödeme (maaşa yatırma) bakiyeyi düşürür. Kartlar kendi `sirket_karti` tablosunda durur (kayıt = isim + islemler, esnaf defteriyle aynı biçim).
-import { h, kart, segment, bosDurum, gunGruplu, sayfalamali, detayYenile, toast } from "../ui.js";
+import { h, kart, segment, bosDurum, gunGruplu, sayfalamali, detayYenile, panelAc, toast } from "../ui.js";
 import * as veri from "../veri.js";
 import { yurumeBakiyeleri } from "../hesap.js";
 import { formAc, onayAc, ekleDugmesi, islemDugmeleri } from "../form.js";
+import { yapistirCoz } from "../sirket_karti_hesap.js";
 import { para, paraKesin, tarihYaz, sirala } from "../bicim.js";
 
 export const durum = { secili: "", tip: "hepsi" };
@@ -72,6 +73,34 @@ function islemFormu(kartId, islemId, odeme) {
   });
 }
 
+// Excel'den kopyalanan satırları karta ekler (Tarih | Açıklama | Harcama | Ödeme | Bakiye); yapıştırınca okunan satırlar özetlenir.
+function yapistirPaneli(k) {
+  const metin = h("textarea", { class: "girdi metin-alani", rows: "8", "aria-label": "Excel satırları", placeholder: "11.12.2026\tÇARŞABUK LASTİK BORÇ KAPAMA\t14.000,00 ₺", spellcheck: "false" });
+  const ozet = h("p", { class: "soluk" });
+  const hata = h("p", { class: "hata-metin", role: "alert", hidden: true });
+  const ekle = h("button", { class: "dugme birincil genis", type: "submit", disabled: true }, "İçe aktar");
+  let okunan = [];
+  metin.addEventListener("input", () => {
+    const { islemler, atlanan } = yapistirCoz(metin.value, () => veri.yeniKimlik());
+    okunan = islemler;
+    const harcama = islemler.reduce((t, i) => t + (i.is_odeme ? 0 : i.toplam), 0), odeme = islemler.reduce((t, i) => t + (i.is_odeme ? i.toplam : 0), 0);
+    ozet.textContent = metin.value.trim() ? `${islemler.length} satır okundu · Harcama ${para(harcama)} · Ödeme ${para(odeme)} · ${atlanan} satır atlandı` : "";
+    ekle.disabled = !islemler.length;
+  });
+  const panel = panelAc(`Excel'den yapıştır · ${k.isim}`, h("form", { class: "form", onsubmit: async (e) => {
+    e.preventDefault();
+    ekle.disabled = true;
+    try {
+      await veri.kayitKaydet("sirket_karti", k.id, (v) => { v.islemler = [...(Array.isArray(v.islemler) ? v.islemler : []), ...okunan]; return v; });
+      panel.kapat();
+      toast(`${okunan.length} işlem karta eklendi`, "basari");
+      await yenile();
+    } catch (err) { hata.textContent = err.message; hata.hidden = false; ekle.disabled = false; }
+  } },
+  h("p", { class: "ipucu" }, "Excel'de satırları kopyalayıp aşağıya yapıştırın. Sütunlar: Tarih | Açıklama | Harcama | Ödeme. Bakiye sütunu ve tarihi/tutarı olmayan satırlar atlanır."),
+  h("label", { class: "alan" }, h("span", {}, "Excel satırları"), metin), ozet, hata, ekle));
+}
+
 function islemSatiri({ i, kalan }, kartId, yaz) {
   const [ok, ton] = kalan > 0.005 ? ["▲ ", "kirmizi"] : kalan < -0.005 ? ["▼ -", "yesil"] : ["", ""];
   const govde = [
@@ -102,6 +131,7 @@ export async function ciz() {
       h("button", { class: "dugme birincil", type: "button", onclick: () => islemFormu(k.id, null, false) }, "Harcama ekle"),
       h("button", { class: "dugme birincil", type: "button", onclick: () => islemFormu(k.id, null, true) }, "Ödeme yap")),
     ekleDugmesi("Yeni kart ekle", () => kartFormu(null)),
+    k && h("button", { class: "dugme ikincil genis", type: "button", onclick: () => yapistirPaneli(k) }, "Excel'den yapıştır"),
     k && islemDugmeleri({ duzenle: () => kartFormu(k), sil: () => kartSil(k) }),
   ];
   if (!k) return h("div", { class: "sayfa" }, h("div", { class: "form" }, ...ust, duzen, bosDurum("Henüz kart eklenmemiş.")));
