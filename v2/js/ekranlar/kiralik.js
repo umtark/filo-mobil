@@ -114,7 +114,7 @@ function puantajSecici(liste, secili, yaz, araclar) {
   secim.value = secili.anahtar;
   const satirVar = araclar.some((a) => a.yon === secili.yon && String(a.firma || "") === secili.firma);
   return h("div", { class: "puantaj-secim" },
-    h("label", { class: "alan" }, h("span", {}, "Puantaj"), secim),
+    h("label", { class: "alan" }, h("span", {}, "Puantaj seçiniz"), secim),
     yaz && h("div", { class: "puantaj-islem" },
       satirVar && h("button", { class: "dugme ikincil", type: "button", onclick: () => puantajAdiPaneli(secili, araclar) }, "Adı düzenle"),
       h("button", { class: "dugme ikincil", type: "button", onclick: () => yeniPuantajPaneli(araclar) }, ikon("arti", 18), "Yeni puantaj")));
