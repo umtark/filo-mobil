@@ -1,33 +1,59 @@
-﻿// Yalnızca sayfa kabuğunu önbelleğe alır; öğrenci verisi (/api) asla önbelleğe alınmaz.
-const SURUM = 'filo-v33';
-const KABUK = ['./', 'index.html', 'stil.css', 'ayar.js', 'moduller.js', 'okul.js', 'uygulama.js', 'hareket.js', 'manifest.webmanifest',
-  'ikon-192.png', 'ikon-512.png', 'ikon-maskable-512.png', 'favicon.ico', 'favicon-32.png', 'apple-touch-icon.png',
-  ...['dashboard', 'tahsilat', 'evrak', 'fatura', 'arac', 'esnaf', 'petrol', 'ic_hizmet', 'ayarlar'].map(i => 'ikon/' + i + '.png'),
-  'anim/open_eye.png', 'anim/close_eye.png', ...Array.from({ length: 14 }, (_, i) => 'anim/checkbox_' + i + '.png')];
+// Uygulama kabuÄŸunu Ã§evrimdÄ±ÅŸÄ± aÃ§ar. Veri (Supabase) ve oturum istekleri ASLA Ã¶nbelleÄŸe alÄ±nmaz.
+const SURUM = "filo2-v128";
+const KABUK = [
+  "./", "index.html", "stil.css", "manifest.webmanifest",
+  "js/uygulama.js", "js/bildirim.js", "js/xlsx_oku.js", "js/xls_oku.js", "js/surum.js", "js/donem.js", "js/konum.js", "js/harita.js", "js/personel.js", "js/bildirim_hedef.js", "js/zip.js", "js/sure.js", "js/kalici_depo.js", "js/yedek.js", "js/ice_aktar.js", "js/edm.js", "js/api.js", "js/profil.js", "js/config.js", "js/veri.js", "js/hesap.js", "js/bicim.js", "js/ui.js", "js/dosya.js", "js/goruntuleyici.js", "js/kurulum.js", "js/ozet.js", "js/grafik.js", "js/firma_suz.js", "js/marka.js", "js/marka_normal.js", "js/kimlik.js", "js/metin.js", "js/menu.js", "js/lottie.js", "js/form.js", "js/duzenle.js", "js/rapor.js", "js/puantaj.js",
+  "js/cikti.js", "js/cikti_pdf.js", "js/cikti_xlsx.js", "js/cikti_yardim.js", "js/cikti_muhasebe.js", "js/cikti_filo.js", "js/cikti_ic_xlsx.js", "js/cikti_okul.js", "js/cikti_genel.js", "js/cikti_kiralik.js", "js/kiralik_hesap.js",
+  "js/ekranlar/bugun.js", "js/ekranlar/okul.js", "js/ekranlar/kiralik.js", "js/ekranlar/sirket_karti.js", "js/ekranlar/muhasebe.js", "js/ekranlar/filo.js", "js/ekranlar/evrak.js", "js/ekranlar/hesap.js", "js/ekranlar/yonetim.js", "js/ekranlar/kullanicilar.js", "js/ekranlar/sofor.js", "js/ekranlar/basvuru.js", "js/ekranlar/durum.js",
+  "yazi/Nunito-Regular.ttf", "yazi/Nunito-Bold.ttf", "yazi/manrope-latin.woff2", "yazi/manrope-latin-ext.woff2", "ikon/onay-animasyon.png", "ikon/goz-acik.png", "ikon/goz-kapali.png", "ikon/bakim-modu.png", "ikon/Bloke.png", "ikon-192.png", "ikon-512.png", "favicon-32.png", "apple-touch-icon.png",
+  ...["ana-sayfa", "sirket-karti", "sirket-evrak", "fatura", "arac", "kiralik", "esnaf", "akaryakit", "ic-hizmet", "okul", "ayarlar"].map((a) => `ikon/menu/${a}.png`),
+];
 
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(SURUM).then(c => c.addAll(KABUK.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(SURUM).then((c) => c.addAll(KABUK)).then(() => self.skipWaiting()));
 });
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== SURUM).map(x => caches.delete(x)))).then(() => self.clients.claim()));
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(caches.keys().then((adlar) => Promise.all(adlar.filter((a) => a !== SURUM).map((a) => caches.delete(a)))).then(() => self.clients.claim()));
 });
-self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
-  // Önce ağ (güncel kalsın); ağ yanıt vermiyorsa 3,5 sn sonra önbellekten açılır. Yalnızca başarılı yanıtlar önbelleğe yazılır
-  const ag = fetch(e.request, { cache: 'no-cache' }).then(r => {
-    if (r.ok && r.type === 'basic') { const kopya = r.clone(); caches.open(SURUM).then(c => c.put(e.request, kopya)); }
-    return r;
-  });
-  e.waitUntil(ag.catch(() => {}));   // yanıt önbellekten verilse bile ağ isteği tamamlanıp önbelleği tazeler
-  const yedek = () => caches.match(e.request, { ignoreSearch: true }).then(m => m || (e.request.mode === 'navigate' ? caches.match('./') : null));
-  e.respondWith((async () => {
-    try {
-      const hizli = await Promise.race([ag, new Promise(r => setTimeout(() => r(null), 3500))]);
-      if (hizli) return hizli;
-      return (await yedek()) || await ag;   // önbellekte yoksa ağı beklemeye devam
-    } catch (err) {
-      return (await yedek()) || Response.error();
-    }
-  })());
+
+// AnlÄ±k bildirim (Web Push): sahibe masaÃ¼stÃ¼ndeki/telefondaki kullanÄ±cÄ± hareketlerini bildirir (bkz. supabase/functions/bildirim).
+// Bildirimin kategorisinden (Fatura, Okul, ...) aÃ§Ä±lacak ekran bulunur; tÄ±klayÄ±nca uygulama o ekrana gider.
+const HEDEFLER = [[/fatura/, "fatura"], [/irket kart/, "sirket_karti"], [/kiral[iÄ±]k/, "kiralik"], [/ara[cÃ§]/, "arac"], [/esnaf/, "esnaf"], [/akaryak/, "petrol"], [/i[Ã§c] hizmet/, "ic_hizmet"], [/okul|servis|Ã¶ÄŸrenci|mobil/, "okul"], [/evrak/, "sirket_evrak"], [/ayarlar|giriÅŸ/, "ayarlar"]];
+const hedefBul = (kategori) => {
+  const k = String(kategori || "").toLocaleLowerCase("tr");
+  const bulunan = HEDEFLER.find(([rx]) => rx.test(k));
+  return bulunan ? bulunan[1] : "";
+};
+
+self.addEventListener("push", (e) => {
+  let v = {};
+  try { v = e.data ? e.data.json() : {}; } catch { v = { mesaj: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(v.baslik || "Filo Muhasebe", {
+    body: v.mesaj || "", tag: v.etiket || "filo", renotify: true, icon: "ikon-192.png", badge: "favicon-32.png",
+    vibrate: [200, 100, 200], silent: false, data: { hedef: hedefBul(v.etiket), kayit: v.hedef || "", mesaj: v.mesaj || "" },
+  }));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const hedef = (e.notification.data && e.notification.data.hedef) || "";
+  const kayit = (e.notification.data && e.notification.data.kayit) || "";
+  const mesaj = (e.notification.data && e.notification.data.mesaj) || "";
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((l) => {
+    for (const c of l) if ("focus" in c) { c.postMessage({ tur: "git", hedef, kayit, mesaj }); return c.focus(); }
+    const sorgu = [kayit && "k=" + encodeURIComponent(kayit), !kayit && mesaj && "m=" + encodeURIComponent(mesaj)].filter(Boolean).join("&");
+    return self.clients.openWindow("./" + (sorgu ? "?" + sorgu : "") + (hedef ? "#" + hedef : ""));
+  }));
+});
+
+self.addEventListener("fetch", (e) => {
+  const istek = e.request;
+  const url = new URL(istek.url);
+  if (istek.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/rest/") || url.pathname.startsWith("/auth/")) return;
+  // Ã–nce aÄŸ (gÃ¼ncel kod), aÄŸ yoksa Ã¶nbellek; baÅŸarÄ±lÄ± yanÄ±tlar Ã¶nbelleÄŸi tazeler.
+  e.respondWith(fetch(istek).then((yanit) => {
+    if (yanit.ok) { const kopya = yanit.clone(); caches.open(SURUM).then((c) => c.put(istek, kopya)); }
+    return yanit;
+  }).catch(() => caches.match(istek).then((o) => o || caches.match("index.html"))));
 });
