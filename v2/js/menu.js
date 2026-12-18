@@ -12,6 +12,8 @@ const ALT = {
 
 export const MENU = [
   { id: "dashboard", izin: "dashboard", ikon: "ana-sayfa", metin: "menu_dashboard" },
+  // Masaüstü menüsünde karşılığı olmayan sekme: ayrı izin yok, Esnaf izniyle açılır; ikon geçici olarak Esnaf'ınki (ikon/menu/ altına yenisi eklenince "ikon" güncellenir).
+  { id: "sirket_karti", izin: "esnaf", ikon: "esnaf", ad: "Şirket Kartı" },
   { id: "sirket_evrak", izin: "sirket_evrak", ikon: "sirket-evrak", metin: "menu_sirket_evrak" },
   { id: "fatura", izin: "fatura", ikon: "fatura", metin: "menu_fatura" },
   { id: "arac", izin: "arac", ikon: "arac", metin: "menu_arac" },
@@ -21,7 +23,7 @@ export const MENU = [
   { id: "ic_hizmet", izin: "ic_hizmet", ikon: "ic-hizmet", metin: "menu_ic_hizmet" },
   { id: "okul", izin: "okul", ikon: "okul", metin: "menu_okul_servis" },
   { id: "ayarlar", izin: "ayarlar", ikon: "ayarlar", metin: "menu_ayarlar" },
-].map((m) => ({ ...m, ad: baslik(m.metin), resim: `ikon/menu/${m.ikon}.png`, alt: ALT[m.id] || [] }));
+].map((m) => ({ ...m, ad: m.ad || baslik(m.metin), resim: `ikon/menu/${m.ikon}.png`, alt: ALT[m.id] || [] }));
 
-// Alt çubukta sık kullanılanlar durur (en çok 3); gerisi "Menü"dedir. Sıra: Ana Sayfa, Okul Yönetimi, Fatura Yönetimi, Araç Yönetimi...
-export const ALT_CUBUK_SIRASI = ["dashboard", "okul", "fatura", "arac", "kiralik", "petrol", "esnaf", "ic_hizmet", "sirket_evrak", "ayarlar"];
+// Alt çubukta sık kullanılanlar durur (en çok 3); gerisi "Menü"dedir. Sıra: Ana Sayfa, Şirket Kartı, Okul Yönetimi, Fatura Yönetimi, Araç Yönetimi...
+export const ALT_CUBUK_SIRASI = ["dashboard", "sirket_karti", "okul", "fatura", "arac", "kiralik", "petrol", "esnaf", "ic_hizmet", "sirket_evrak", "ayarlar"];

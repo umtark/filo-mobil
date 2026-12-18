@@ -2,7 +2,7 @@
 import * as api from "./api.js";
 import { markaUygula } from "./marka.js";
 import { MENU } from "./menu.js";
-import { okulListesi, servisKullanmayanListesi, servisListesi, faturaKaydi, esnafKaydi, aracKaydi, akaryakitListesi, icHizmetListesi } from "./hesap.js";
+import { okulListesi, servisKullanmayanListesi, servisListesi, faturaKaydi, esnafListesi, sirketKartiListesi, aracKaydi, akaryakitListesi, icHizmetListesi } from "./hesap.js";
 import * as dn from "./donem.js";
 import * as kh from "./kiralik_hesap.js";
 import * as kalici from "./kalici_depo.js";
@@ -246,7 +246,8 @@ export const okul = () => okulGorunumu().then(okulListesi);
 export const okulServisKullanmayan = () => okulGorunumu().then(servisKullanmayanListesi);
 export const okulServisler = () => okulGorunumu().then(servisListesi);
 export const faturalar = () => ham("faturalar").then((l) => l.map(faturaKaydi));
-export const esnaflar = () => ham("esnaflar").then((l) => l.map(esnafKaydi));
+export const esnaflar = () => ham("esnaflar").then(esnafListesi);
+export const sirketKartlari = () => ham("esnaflar").then(sirketKartiListesi);
 export const akaryakit = async () => {
   const [satirlar, araclar] = await Promise.all([ham("akaryakit"), ham("araclar")]);
   return akaryakitListesi(satirlar, araclar);
@@ -288,7 +289,7 @@ const CAKISMA = "Bu kayıt başka biri tarafından değiştirilmiş. Yenileyip t
 const BILDIRIM = {
   faturalar: ["Fatura", (k) => k.Firma],
   araclar: ["Araç", (k) => k.plaka],
-  esnaflar: ["Esnaf", (k) => k.isim],
+  esnaflar: ["Esnaf", (k) => (k.sirket_karti ? "Şirket Kartı · " : "") + k.isim],   // kategori "Esnaf" kalır: sunucu yetkiyi kategoriden bulur
   akaryakit: ["Akaryakıt", (k) => k.plaka_yedek || k.istasyon],
   ic_hizmetler: ["İç Hizmet", (k) => k.gidilen_yer],
   okul_ogrenciler: ["Okul", (k) => k.ad_soyad || k.plaka],

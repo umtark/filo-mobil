@@ -11,6 +11,7 @@ import * as okul from "./ekranlar/okul.js";
 import * as muhasebe from "./ekranlar/muhasebe.js";
 import * as filo from "./ekranlar/filo.js";
 import * as kiralik from "./ekranlar/kiralik.js";
+import * as sirketKarti from "./ekranlar/sirket_karti.js";
 import * as hesap from "./ekranlar/hesap.js";
 import * as evrak from "./ekranlar/evrak.js";
 import * as kullanicilar from "./ekranlar/kullanicilar.js";
@@ -37,6 +38,7 @@ const depoYaz = (a, d) => { try { if (d) localStorage.setItem(a, d); else localS
 const EKRANLAR = {
   dashboard: () => bugun.ciz(sekmeyeGit),
   sirket_evrak: () => evrak.ciz(),
+  sirket_karti: () => sirketKarti.ciz(),
   fatura: (alt) => muhasebe.faturaSayfasi(alt),
   arac: (alt) => filo.aracSayfasi(alt),
   kiralik: (alt) => kiralik.ciz(alt),
@@ -488,7 +490,7 @@ function acilisKaydi() {
 
 // Bildirime dokununca (zil listesi ya da sistem bildirimi): ilgili modül açılır, bildirim bir kayda aitse (tablo/kimlik) o kaydın detayı da açılır;
 // kayıt silinmişse modül ekranında kalınır.
-const KAYIT_ACICI = { okul_ogrenciler: okul.kayitAc, araclar: filo.aracKayitAc, ic_hizmetler: filo.seferKayitAc, faturalar: muhasebe.faturaKayitAc, esnaflar: muhasebe.esnafKayitAc, sirket_evraklari: evrak.kayitAc };
+const KAYIT_ACICI = { okul_ogrenciler: okul.kayitAc, araclar: filo.aracKayitAc, ic_hizmetler: filo.seferKayitAc, faturalar: muhasebe.faturaKayitAc, esnaflar: async (id) => { if (!(await muhasebe.esnafKayitAc(id)) && (await sirketKarti.kayitAc(id))) await sekmeyeGit("sirket_karti"); }, sirket_evraklari: evrak.kayitAc };
 async function kayitAc(hedef) {
   const [tablo, kimlik] = String(hedef || "").split("/");
   const ac = KAYIT_ACICI[tablo];

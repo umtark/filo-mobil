@@ -138,6 +138,11 @@ export function esnafKaydi(e) {
   return { id: e.id, isim: e.isim || "", borc, odenen, bakiye: borc - odenen, islemler };
 }
 
+// Şirket kartları da esnaflar tablosunda durur (sirket_karti: true); Esnaf Defteri ve toplamlar onları görmez.
+export const sirketKartiMi = (e) => Boolean(e && e.sirket_karti);
+export const esnafListesi = (ham) => ham.filter((e) => !sirketKartiMi(e)).map(esnafKaydi);
+export const sirketKartiListesi = (ham) => ham.filter(sirketKartiMi).map(esnafKaydi);
+
 // Masaüstündeki "Kalan Borç" sütunu: işlemler tarih sırasıyla (aynı günde kayıt sırasıyla) yürütülür, borç +, ödeme −. Dönen harita: işlem nesnesi -> o işlemden sonraki bakiye.
 // islemler en yeniden eskiye sıralıdır (esnafKaydi); aynı gündekiler kayıt sırasını korur.
 export function yurumeBakiyeleri(islemler) {
