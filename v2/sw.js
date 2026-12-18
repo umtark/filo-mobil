@@ -6,7 +6,7 @@ const KABUK = [
   "js/cikti.js", "js/cikti_pdf.js", "js/cikti_xlsx.js", "js/cikti_yardim.js", "js/cikti_muhasebe.js", "js/cikti_filo.js", "js/cikti_ic_xlsx.js", "js/cikti_okul.js", "js/cikti_genel.js", "js/cikti_kiralik.js", "js/kiralik_hesap.js",
   "js/ekranlar/bugun.js", "js/ekranlar/okul.js", "js/ekranlar/kiralik.js", "js/ekranlar/sirket_karti.js", "js/ekranlar/muhasebe.js", "js/ekranlar/filo.js", "js/ekranlar/evrak.js", "js/ekranlar/hesap.js", "js/ekranlar/yonetim.js", "js/ekranlar/kullanicilar.js", "js/ekranlar/sofor.js", "js/ekranlar/basvuru.js", "js/ekranlar/durum.js",
   "yazi/Nunito-Regular.ttf", "yazi/Nunito-Bold.ttf", "yazi/manrope-latin.woff2", "yazi/manrope-latin-ext.woff2", "ikon/onay-animasyon.png", "ikon/goz-acik.png", "ikon/goz-kapali.png", "ikon/bakim-modu.png", "ikon/Bloke.png", "ikon-192.png", "ikon-512.png", "favicon-32.png", "apple-touch-icon.png",
-  ...["ana-sayfa", "sirket-evrak", "fatura", "arac", "kiralik", "esnaf", "akaryakit", "ic-hizmet", "okul", "ayarlar"].map((a) => `ikon/menu/${a}.png`),
+  ...["ana-sayfa", "sirket-karti", "sirket-evrak", "fatura", "arac", "kiralik", "esnaf", "akaryakit", "ic-hizmet", "okul", "ayarlar"].map((a) => `ikon/menu/${a}.png`),
 ];
 
 self.addEventListener("install", (e) => {
