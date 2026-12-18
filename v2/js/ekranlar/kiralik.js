@@ -110,7 +110,7 @@ function ayPaneli() {
 
 function puantajSecici(liste, secili, yaz, araclar) {
   const secim = h("select", { class: "girdi", onchange: (e) => { durum.secim = e.target.value; kokuYenile(); } },
-    liste.map((p) => h("option", { value: p.anahtar }, `${p.ad} · ${p.tur}`)));
+    liste.map((p) => h("option", { value: p.anahtar }, liste.some((q) => q !== p && kh.buyuk(q.ad) === kh.buyuk(p.ad)) ? `${p.ad} · ${p.tur}` : p.ad)));
   secim.value = secili.anahtar;
   const satirVar = araclar.some((a) => a.yon === secili.yon && String(a.firma || "") === secili.firma);
   return h("div", { class: "puantaj-secim" },
