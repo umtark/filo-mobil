@@ -490,14 +490,14 @@ function acilisKaydi() {
 
 // Bildirime dokununca (zil listesi ya da sistem bildirimi): ilgili modül açılır, bildirim bir kayda aitse (tablo/kimlik) o kaydın detayı da açılır;
 // kayıt silinmişse modül ekranında kalınır.
-const KAYIT_ACICI = { okul_ogrenciler: okul.kayitAc, araclar: filo.aracKayitAc, ic_hizmetler: filo.seferKayitAc, faturalar: muhasebe.faturaKayitAc, esnaflar: async (id) => { if (!(await muhasebe.esnafKayitAc(id)) && (await sirketKarti.kayitAc(id))) await sekmeyeGit("sirket_karti"); }, sirket_evraklari: evrak.kayitAc };
+const KAYIT_ACICI = { okul_ogrenciler: okul.kayitAc, araclar: filo.aracKayitAc, ic_hizmetler: filo.seferKayitAc, faturalar: muhasebe.faturaKayitAc, esnaflar: muhasebe.esnafKayitAc, sirket_karti: async (id) => { if (await sirketKarti.kayitAc(id)) await sekmeyeGit("sirket_karti"); }, sirket_evraklari: evrak.kayitAc };
 async function kayitAc(hedef) {
   const [tablo, kimlik] = String(hedef || "").split("/");
   const ac = KAYIT_ACICI[tablo];
   if (ac && kimlik) await ac(kimlik).catch(() => {});
 }
 // Masaüstü bildirimleri kayıt kimliği taşımaz: ilgili kayıt bildirim metninden bulunur (bildirim_hedef.js).
-const MODUL_TABLO = { okul: "okul_ogrenciler", arac: "araclar", esnaf: "esnaflar", fatura: "faturalar", ic_hizmet: "ic_hizmetler", sirket_evrak: "sirket_evraklari" };
+const MODUL_TABLO = { okul: "okul_ogrenciler", arac: "araclar", esnaf: "esnaflar", sirket_karti: "sirket_karti", fatura: "faturalar", ic_hizmet: "ic_hizmetler", sirket_evrak: "sirket_evraklari" };
 async function mesajdanHedefler(modul, mesaj) {
   const tablo = MODUL_TABLO[modul];
   if (!tablo || !mesaj) return [];

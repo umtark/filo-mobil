@@ -1,5 +1,5 @@
 // Şirket Kartı (masaüstündeki "Şirket Kartı" sayfasının aynısı): şirketin kartı olmadığı için personelin şahsi kartıyla yapılan harcamaların defteri.
-// Harcama borcu artırır, ödeme (maaşa yatırma) bakiyeyi düşürür. Kartlar esnaflar tablosunda `sirket_karti: true` ile durur; esnaf ekranlarında görünmez.
+// Harcama borcu artırır, ödeme (maaşa yatırma) bakiyeyi düşürür. Kartlar kendi `sirket_karti` tablosunda durur (kayıt = isim + islemler, esnaf defteriyle aynı biçim).
 import { h, kart, segment, bosDurum, gunGruplu, sayfalamali, detayYenile, toast } from "../ui.js";
 import * as veri from "../veri.js";
 import { yurumeBakiyeleri } from "../hesap.js";
@@ -11,7 +11,7 @@ export const durum = { secili: "", tip: "hepsi" };
 const kalanTonu = (k) => (k > 0.005 ? "kirmizi" : k < -0.005 ? "yesil" : "kehribar");
 const yenile = () => detayYenile({ kok: true });
 
-// Kart (esnaflar kaydı) ekle / adını düzenle / sil
+// Kart (sirket_karti kaydı) ekle / adını düzenle / sil
 function kartFormu(kart_) {
   formAc({
     baslik: kart_ ? "Kart adını düzenle" : "Yeni kart", deger: kart_ ? { isim: kart_.isim } : {},
@@ -19,7 +19,7 @@ function kartFormu(kart_) {
     kaydet: async (g) => {
       const tumu = await veri.sirketKartlari();
       if (tumu.some((k) => k.id !== (kart_ && kart_.id) && k.isim.toLocaleLowerCase("tr") === g.isim.toLocaleLowerCase("tr"))) throw new Error("Bu adla başka bir kart var.");
-      const kayit = await veri.kayitKaydet("esnaflar", kart_ ? kart_.id : null, (v) => ({ islemler: [], ...v, sirket_karti: true, isim: g.isim }));
+      const kayit = await veri.kayitKaydet("sirket_karti", kart_ ? kart_.id : null, (v) => ({ islemler: [], ...v, isim: g.isim }));
       if (!kart_) durum.secili = kayit.id;
       await yenile();
     },
@@ -29,7 +29,7 @@ function kartFormu(kart_) {
 async function kartSil(kart_) {
   if (!(await onayAc("Silinsin mi?", `'${kart_.isim}' kartı ve tüm hareketleri silinsin mi?`))) return;
   try {
-    await veri.kayitSil("esnaflar", kart_.id);
+    await veri.kayitSil("sirket_karti", kart_.id);
   } catch (e) {
     return toast(e.message, "hata");
   }
@@ -40,7 +40,7 @@ async function kartSil(kart_) {
 
 // Harcama ya da ödeme: masaüstüyle aynı kayıt biçimi (tarih gg.aa.yyyy, toplam = tutar)
 function islemFormu(kartId, islemId, odeme) {
-  veri.hamKayit("esnaflar", kartId).then((k) => {
+  veri.hamKayit("sirket_karti", kartId).then((k) => {
     if (!k) return;
     const eski = islemId ? (k.islemler || []).find((x) => x.id === islemId) : null;
     const odemeMi = eski ? Boolean(eski.is_odeme) : odeme;
@@ -54,7 +54,7 @@ function islemFormu(kartId, islemId, odeme) {
       ],
       kaydet: async (g) => {
         const kayit = { tarih: g.tarih, plaka: "", islem_tipi: "", aciklama: g.aciklama, tutar: g.tutar, iscilik: 0, toplam: g.tutar, is_odeme: odemeMi };
-        await veri.kayitKaydet("esnaflar", kartId, (v) => {
+        await veri.kayitKaydet("sirket_karti", kartId, (v) => {
           const liste = Array.isArray(v.islemler) ? v.islemler : (v.islemler = []);
           const i = eski ? liste.findIndex((x) => x.id === islemId) : -1;
           if (i >= 0) liste[i] = { ...liste[i], ...kayit };
@@ -64,7 +64,7 @@ function islemFormu(kartId, islemId, odeme) {
         await yenile();
       },
       sil: eski && (async () => {
-        await veri.kayitKaydet("esnaflar", kartId, (v) => { v.islemler = (v.islemler || []).filter((x) => x.id !== islemId); return v; });
+        await veri.kayitKaydet("sirket_karti", kartId, (v) => { v.islemler = (v.islemler || []).filter((x) => x.id !== islemId); return v; });
         await yenile();
       }),
       silMesaj: "Bu işlem silinsin mi?",
@@ -81,13 +81,13 @@ function islemSatiri({ i, kalan }, kartId, yaz) {
       h("span", { class: "satir-alt " + ton }, `Kalan borç: ${ok}${paraKesin(Math.abs(kalan))}`)),
   ];
   return yaz && i.id
-    ? h("button", { class: "satir", type: "button", onclick: () => islemFormu(kartId, i.id), "data-kayit": `esnaflar/${kartId}` }, [...govde, h("span", { class: "satir-ok" })])
-    : h("div", { class: "satir", "data-kayit": `esnaflar/${kartId}` }, govde);
+    ? h("button", { class: "satir", type: "button", onclick: () => islemFormu(kartId, i.id), "data-kayit": `sirket_karti/${kartId}` }, [...govde, h("span", { class: "satir-ok" })])
+    : h("div", { class: "satir", "data-kayit": `sirket_karti/${kartId}` }, govde);
 }
 
 export async function ciz() {
   const liste = (await veri.sirketKartlari()).slice().sort((a, b) => sirala(a.isim, b.isim));
-  const yaz = veri.yazabilir("esnaf");
+  const yaz = veri.yazabilir("sirket_karti");
   if (!liste.some((k) => k.id === durum.secili)) durum.secili = liste[0] ? liste[0].id : "";
   const k = liste.find((x) => x.id === durum.secili) || null;
 

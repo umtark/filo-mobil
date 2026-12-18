@@ -12,8 +12,8 @@ const ALT = {
 
 export const MENU = [
   { id: "dashboard", izin: "dashboard", ikon: "ana-sayfa", metin: "menu_dashboard" },
-  // Masaüstü menüsünde karşılığı olmayan sekme: ayrı izin yok, Esnaf izniyle açılır; ikon geçici olarak Esnaf'ınki (ikon/menu/ altına yenisi eklenince "ikon" güncellenir).
-  { id: "sirket_karti", izin: "esnaf", ikon: "esnaf", ad: "Şirket Kartı" },
+  // Kendi izni ('sirket_karti') ve kendi tablosu vardır; ikon geçici olarak Esnaf'ınki (ikon/menu/ altına yenisi eklenince "ikon" güncellenir).
+  { id: "sirket_karti", izin: "sirket_karti", ikon: "esnaf", ad: "Şirket Kartı" },
   { id: "sirket_evrak", izin: "sirket_evrak", ikon: "sirket-evrak", metin: "menu_sirket_evrak" },
   { id: "fatura", izin: "fatura", ikon: "fatura", metin: "menu_fatura" },
   { id: "arac", izin: "arac", ikon: "arac", metin: "menu_arac" },

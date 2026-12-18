@@ -19,7 +19,7 @@ self.addEventListener("activate", (e) => {
 
 // AnlÄ±k bildirim (Web Push): sahibe masaÃ¼stÃ¼ndeki/telefondaki kullanÄ±cÄ± hareketlerini bildirir (bkz. supabase/functions/bildirim).
 // Bildirimin kategorisinden (Fatura, Okul, ...) aÃ§Ä±lacak ekran bulunur; tÄ±klayÄ±nca uygulama o ekrana gider.
-const HEDEFLER = [[/fatura/, "fatura"], [/kiral[iÄ±]k/, "kiralik"], [/ara[cÃ§]/, "arac"], [/esnaf/, "esnaf"], [/akaryak/, "petrol"], [/i[Ã§c] hizmet/, "ic_hizmet"], [/okul|servis|Ã¶ÄŸrenci|mobil/, "okul"], [/evrak/, "sirket_evrak"], [/ayarlar|giriÅŸ/, "ayarlar"]];
+const HEDEFLER = [[/fatura/, "fatura"], [/irket kart/, "sirket_karti"], [/kiral[iÄ±]k/, "kiralik"], [/ara[cÃ§]/, "arac"], [/esnaf/, "esnaf"], [/akaryak/, "petrol"], [/i[Ã§c] hizmet/, "ic_hizmet"], [/okul|servis|Ã¶ÄŸrenci|mobil/, "okul"], [/evrak/, "sirket_evrak"], [/ayarlar|giriÅŸ/, "ayarlar"]];
 const hedefBul = (kategori) => {
   const k = String(kategori || "").toLocaleLowerCase("tr");
   const bulunan = HEDEFLER.find(([rx]) => rx.test(k));

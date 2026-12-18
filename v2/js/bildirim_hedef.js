@@ -10,6 +10,7 @@ const KURAL = {
   okul_ogrenciler: { alanlar: ["ad_soyad"], atla: (r) => String(r.id).startsWith("srv_") },
   araclar: { alanlar: ["plaka"], bosluksuz: true },
   esnaflar: { alanlar: ["isim"] },
+  sirket_karti: { alanlar: ["isim"] },
   faturalar: { alanlar: ["Firma", "firma"], tarih: ["Tarih", "tarih"], tutar: ["Toplam", "toplam"] },
   ic_hizmetler: { alanlar: ["gidilen_yer"], tarih: ["tarih"], tutar: ["tutar"] },
 };
