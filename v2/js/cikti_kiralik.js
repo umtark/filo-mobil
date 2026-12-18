@@ -26,6 +26,9 @@ export const sadeBaslik = (ay, firma) => [kh.buyuk(firma), "PUANTAJ", kh.buyuk(k
 const sadeTarih = (ay, g) => `${g}.${Number(ay.slice(5, 7))}.${ay.slice(0, 4)}`;
 const GUN_ADLARI = ["PAZARTESİ", "SALI", "ÇARŞAMBA", "PERŞEMBE", "CUMA", "CUMARTESİ", "PAZAR"];
 const SADE_YESIL = "#70ad47", SADE_TOPLAM = "#ffc000", SADE_GENEL = "#375623";
+// Ekrandaki tablo gibi: Cumartesi açık, Pazar koyu turuncu (gün adı, tarih ve sayı hücreleri)
+const SADE_CMT = "#fed7aa", SADE_PAZ = "#fb923c";
+const sadeHaftaSonu = (ay, g) => (!kh.haftaSonuMu(ay, g) ? undefined : kh.haftaGunu(ay, g) === 5 ? SADE_CMT : SADE_PAZ);
 
 // Çıktının altına yazılan satır notları: "33 S 5343: 07.11.2026 tarihinde başlamıştır", "33 S 5617 toplam yakıt: 49.720,32 ₺".
 export function notlar(satirlar) {
@@ -155,7 +158,7 @@ export function kiralikXlsx(ctx, { ay, yon, satirlar }) {
 // ── Sade puantaj (fiyatsız, yalnızca rakam): her firma/sayfa başlığı ayrı bir sayfa; satır toplamları ve genel toplam ──
 function sadePdf(ctx, { ay, satirlar }) {
   const b = ctx.belge, n = kh.gunSayisi(ay);
-  ctx.ust(mb("kiralik_tab_puantaj").replace(/\s*\(.*\)$/, ""), { donem: false });
+  ctx.ust("", { donem: false });
   const gunler = Array.from({ length: n }, (_, i) => i + 1);
   const adG = 52, topG = 16, gunG = Math.min(7.5, (272 - adG - topG) / n), genis = adG + topG + gunG * n;
   const koyu = "#0f172a";
@@ -165,11 +168,11 @@ function sadePdf(ctx, { ay, satirlar }) {
     b.kosulluSayfaSonu(60);
     b.tablo({ boyut: 14, baslikYok: true, genislikMm: genis, hizala: "sol", sutunlar: [{ b: "", g: genis, hiza: "orta" }],
       satirlar: [[{ m: sadeBaslik(ay, firma), arka: SADE_YESIL, renk: koyu, kalin: true, boyut: 14 }]] });
-    const gunAdi = (g) => ({ m: kh.GUNLER[kh.haftaGunu(ay, g)], kalin: true, boyut: 5.5, renk: koyu });
+    const gunAdi = (g) => ({ m: kh.GUNLER[kh.haftaGunu(ay, g)], kalin: true, boyut: 5.5, renk: koyu, arka: sadeHaftaSonu(ay, g) });
     const ust = [{ m: "ARAÇLAR", kalin: true, boyut: 10, renk: koyu }, ...gunler.map(gunAdi), { m: "TOPLAM", arka: SADE_TOPLAM, kalin: true, boyut: 8, renk: koyu }];
-    const alt = ["", ...gunler.map((g) => ({ m: String(g), kalin: true, boyut: 6.5 })), { m: "", arka: SADE_TOPLAM }];
+    const alt = ["", ...gunler.map((g) => ({ m: String(g), kalin: true, boyut: 6.5, arka: sadeHaftaSonu(ay, g) })), { m: "", arka: SADE_TOPLAM }];
     const govde = grup.map((s) => [{ m: s.arac.ad || "", kalin: true, boyut: 8 },
-      ...gunler.map((g) => String(s.gunler[String(g)] || 0)), { m: String(s.sefer), arka: SADE_TOPLAM, kalin: true, boyut: 9 }]);
+      ...gunler.map((g) => ({ m: String(s.gunler[String(g)] || 0), arka: sadeHaftaSonu(ay, g) })), { m: String(s.sefer), arka: SADE_TOPLAM, kalin: true, boyut: 9 }]);
     b.tablo({ boyut: 8, baslikYok: true, padXmm: 0.6, genislikMm: genis, hizala: "sol", sutunlar, satirlar: [ust, alt, ...govde] });
     b.bosluk(6);
     b.tablo({ boyut: 11, baslikYok: true, genislikMm: 60, hizala: "sag", sutunlar: [{ b: "", g: 60, hiza: "orta" }],
@@ -191,14 +194,15 @@ function sadeXlsx({ ay, satirlar }) {
     m.koy(1, cToplam, { v: "TOPLAM", b: true, boyut: 20, arka: SADE_TOPLAM, hiza: "orta", dondur: 90, kenar });
     m.koy(2, 1, { v: "ARAÇLAR", b: true, boyut: 22, hiza: "orta", kenar });
     for (let g = 1; g <= n; g++) {
-      m.koy(2, g + 1, { v: GUN_ADLARI[kh.haftaGunu(ay, g)], b: true, boyut: 10, hiza: "orta", dondur: 90, kenar });
-      m.koy(3, g + 1, { v: sadeTarih(ay, g), boyut: 10, hiza: "orta", dondur: 90, kenar });
+      const arka = sadeHaftaSonu(ay, g);
+      m.koy(2, g + 1, { v: GUN_ADLARI[kh.haftaGunu(ay, g)], b: true, boyut: 10, hiza: "orta", dondur: 90, kenar, arka });
+      m.koy(3, g + 1, { v: sadeTarih(ay, g), boyut: 10, hiza: "orta", dondur: 90, kenar, arka });
     }
     let r = 4;
     const ilk = r;
     for (const s of grup) {
       m.koy(r, 1, { v: s.arac.ad || "", b: true, boyut: 11, kenar, sar: true, hiza: "orta" });
-      for (let g = 1; g <= n; g++) m.koy(r, g + 1, { v: s.gunler[String(g)] || 0, boyut: 11, kenar, hiza: "orta" });
+      for (let g = 1; g <= n; g++) m.koy(r, g + 1, { v: s.gunler[String(g)] || 0, boyut: 11, kenar, hiza: "orta", arka: sadeHaftaSonu(ay, g) });
       m.koy(r, cToplam, { v: s.sefer, f: `SUM(${H(2)}${r}:${H(n + 1)}${r})`, b: true, boyut: 18, arka: SADE_TOPLAM, kenar, hiza: "orta" });
       yukseklik[r] = 34;
       r++;

@@ -298,6 +298,7 @@ body.detay-acik { overflow: hidden; }
 .kiralik-tablo .kt-hucre { width: 100%; min-width: 32px; min-height: 36px; border: 0; background: transparent; color: var(--soluk); font: inherit; }
 .kiralik-tablo .kt-hucre.dolu { color: var(--yazi); font-weight: 700; }
 .kiralik-tablo .kt-hucre:disabled { opacity: 1; }
+.kiralik-gun, .kiralik-tablo .kt-hucre { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 .kiralik-tablo .kt-sefer { background: color-mix(in srgb, #93c5fd 30%, var(--yuzey)); font-weight: 700; min-width: 56px; }
 .kiralik-tablo .kt-tutar { background: color-mix(in srgb, #fb923c 30%, var(--yuzey)); font-weight: 700; text-align: right; min-width: 110px; }
 .kiralik-tablo .kt-fiyat { min-width: 130px; font-size: 12px; }

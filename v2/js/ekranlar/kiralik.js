@@ -13,8 +13,8 @@ import { baslik as mb, etiket as me, duz, doldur } from "../metin.js";
 
 export const durum = { ay: kh.bugunAy(), secim: "", gorunum: typeof window !== "undefined" && window.innerWidth < 700 ? "kart" : "tablo" };
 
-const BOYAMA = [0, 1, 2, 3, 4];
-const BOYAMA_SADE = [0, 1, 2, 3, 4, 5, 6];
+const BOYAMA = [0, 1, 2, 3];
+const BOYAMA_SADE = [0, 1, 2, 3];
 let boyama = 1;   // gün hücresine dokununca yazılan sefer sayısı
 // Sade puantajda "sefer" yerine düz "toplam" denir (fiyat ve tutar yoktur).
 const birimEtiketi = (sade) => (sade ? me("kiralik_toplam") : me("kiralik_col_sefer"));
@@ -258,6 +258,31 @@ function boyamaSecici(sade = false) {
   return secenekler;
 }
 
+// Gün hücresine basılı tutunca küçük bir sayı seçici açılır: üstteki rakam seçiciye dönmeden o güne istenen sayı yazılır.
+function sayiPaneli(baslik, mevcut, uygula) {
+  const girdi = h("input", { class: "girdi", type: "text", inputmode: "decimal", "aria-label": mb("kiralik_sefer_sayisi"), value: BOYAMA.includes(mevcut) ? "" : sayiYaz(mevcut) });
+  const sec = (d) => { panel.kapat(); uygula(d); };
+  const panel = panelAc(baslik, h("div", { class: "form" },
+    h("div", { class: "cipler cipler-sar", role: "group" }, BOYAMA.map((d) => h("button", { class: "cip" + (d === mevcut ? " secili" : ""), type: "button", onclick: () => sec(d) }, String(d)))),
+    h("form", { class: "form", onsubmit: (e) => { e.preventDefault(); sec(Math.max(0, sayi(girdi.value))); } },
+      h("label", { class: "alan" }, h("span", {}, "Diğer"), girdi), h("button", { class: "dugme birincil genis", type: "submit" }, "Tamam"))), { odak: false });
+}
+
+function basiliTut(dugme, uzun) {
+  let zaman = null, baslangic = null, tetiklendi = false;
+  const iptal = () => { clearTimeout(zaman); zaman = null; };
+  dugme.addEventListener("pointerdown", (e) => {
+    tetiklendi = false;
+    baslangic = { x: e.clientX, y: e.clientY };
+    iptal();
+    zaman = setTimeout(() => { zaman = null; tetiklendi = true; if (navigator.vibrate) navigator.vibrate(15); uzun(); }, 450);
+  });
+  dugme.addEventListener("pointermove", (e) => { if (baslangic && Math.hypot(e.clientX - baslangic.x, e.clientY - baslangic.y) > 10) iptal(); });
+  for (const o of ["pointerup", "pointercancel", "pointerleave"]) dugme.addEventListener(o, iptal);
+  dugme.addEventListener("contextmenu", (e) => e.preventDefault());
+  dugme.addEventListener("click", (e) => { if (tetiklendi) { e.preventDefault(); e.stopImmediatePropagation(); tetiklendi = false; } }, true);
+}
+
 // Cumartesi açık, Pazar koyu ton (stil.css: .hafta-sonu.cmt / .hafta-sonu.paz)
 const haftaSonuSinifi = (ay, g) => (!kh.haftaSonuMu(ay, g) ? "" : kh.haftaGunu(ay, g) === 5 ? " hafta-sonu cmt" : " hafta-sonu paz");
 
@@ -283,8 +308,8 @@ function puantajTablosu(satirlar, indeks, yon, yaz, ek = {}) {
     r.fiyat.textContent = kh.fiyatEtiketi(s.fiyat, s.kdv_orani, s.tevkifat);
     r.tutar.textContent = paraKesin(s.tutar);
   };
-  const gunYaz = (r, g) => {
-    const mevcut = Number(kh.satir(r.arac, indeks, ay).gunler[String(g)] || 0), deger = mevcut === boyama ? 0 : boyama;
+  const gunYaz = (r, g, belli) => {
+    const mevcut = Number(kh.satir(r.arac, indeks, ay).gunler[String(g)] || 0), deger = belli ?? (mevcut === boyama ? 0 : boyama);
     const p = kh.puantajHazirla(r.arac, indeks, ay);
     if (deger > 0) p.gunler[String(g)] = deger; else delete p.gunler[String(g)];
     (indeks[r.arac.id] ||= {})[ay] = p;
@@ -292,6 +317,7 @@ function puantajTablosu(satirlar, indeks, yon, yaz, ek = {}) {
     satirYaz(r);
     toplamlariYaz();
   };
+  const gunSec = (r, g) => sayiPaneli(`${r.arac.ad} · ${g} ${kh.ayAdi(ay)}`, Number(kh.satir(r.arac, indeks, ay).gunler[String(g)] || 0), (d) => gunYaz(r, g, d));
 
   const baslikSatiri = h("tr", {}, h("th", { class: "kt-ad" }, sade ? "ARAÇLAR" : me("kiralik_col_arac")), !sade && h("th", {}, mb("kiralik_plaka_kisa") || "Plaka"),
     Array.from({ length: n }, (_, i) => h("th", { class: "kt-gun" + haftaSonuSinifi(ay, i + 1) }, h("span", {}, String(i + 1)), h("small", {}, kh.GUNLER[kh.haftaGunu(ay, i + 1)]))),
@@ -303,6 +329,7 @@ function puantajTablosu(satirlar, indeks, yon, yaz, ek = {}) {
     const tr = h("tr", {}, h("th", { class: "kt-ad tikla", scope: "row", title: "Fiyat ve ayar", onclick: () => aracAc(s.arac) }, s.arac.ad + (s.arac.aktif === false ? " (pasif)" : "")), !sade && h("td", { class: "kt-plaka" }, s.arac.plaka || "-"),
       Array.from({ length: n }, (_, i) => {
         const g = i + 1, dugme = h("button", { class: "kt-hucre", type: "button", disabled: !yaz, onclick: () => gunYaz(r, g) }, "0");
+        if (yaz) basiliTut(dugme, () => gunSec(r, g));
         r.gunler.set(g, dugme);
         return h("td", { class: "kt-gun" + haftaSonuSinifi(ay, g) }, dugme);
       }), r.sefer, !sade && r.fiyat, !sade && r.tutar);
@@ -353,8 +380,8 @@ function puantajKartlari(satirlar, indeks, yon, yaz, ek = {}) {
     r.fiyat.textContent = kh.fiyatEtiketi(s.fiyat, s.kdv_orani, s.tevkifat);
     r.tutar.textContent = paraKesin(s.tutar);
   };
-  const gunYaz = (r, g) => {
-    const mevcut = Number(kh.satir(r.arac, indeks, ay).gunler[String(g)] || 0), deger = mevcut === boyama ? 0 : boyama;
+  const gunYaz = (r, g, belli) => {
+    const mevcut = Number(kh.satir(r.arac, indeks, ay).gunler[String(g)] || 0), deger = belli ?? (mevcut === boyama ? 0 : boyama);
     const p = kh.puantajHazirla(r.arac, indeks, ay);
     if (deger > 0) p.gunler[String(g)] = deger; else delete p.gunler[String(g)];
     (indeks[r.arac.id] ||= {})[ay] = p;
@@ -362,6 +389,7 @@ function puantajKartlari(satirlar, indeks, yon, yaz, ek = {}) {
     satirYaz(r);
     toplamlariYaz();
   };
+  const gunSec = (r, g) => sayiPaneli(`${r.arac.ad} · ${g} ${kh.ayAdi(ay)}`, Number(kh.satir(r.arac, indeks, ay).gunler[String(g)] || 0), (d) => gunYaz(r, g, d));
 
   const kartlar = satirlar.map((s) => {
     const r = { arac: s.arac, gunler: new Map(), sefer: h("strong"), fiyat: h("button", { class: "cip kk-fiyat", type: "button", "aria-label": "Fiyat ve ayarı düzenle", onclick: () => aracAc(s.arac) }), tutar: h("strong", { class: "kk-tutar" }) };
@@ -372,6 +400,7 @@ function puantajKartlari(satirlar, indeks, yon, yaz, ek = {}) {
     for (let g = 1; g <= n; g++) {
       const dugme = h("button", { class: "kiralik-gun" + haftaSonuSinifi(ay, g), type: "button", disabled: !yaz, onclick: () => gunYaz(r, g) },
         h("span", { class: "kg-no" }, String(g)), h("strong", { class: "kg-deger" }, "0"));
+      if (yaz) basiliTut(dugme, () => gunSec(r, g));
       r.gunler.set(g, dugme);
       izgara.append(dugme);
     }
@@ -432,6 +461,7 @@ async function detay(aracId) {
       onclick: () => { const mevcut = Number(p.gunler[String(g)] || 0); gunYaz(g, mevcut === boyama ? 0 : boyama); toplamlar(); } },
     h("span", { class: "kg-no" }, String(g)), h("strong", { class: "kg-deger" }, "0"));
     hucreler.set(g, { dugme });
+    if (yaz) basiliTut(dugme, () => sayiPaneli(`${arac.ad} · ${g} ${kh.ayAdi(ay)}`, Number(p.gunler[String(g)] || 0), (d) => { gunYaz(g, d); toplamlar(); }));
     izgara.append(dugme);
     goster(g);
   }
