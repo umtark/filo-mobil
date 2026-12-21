@@ -1,15 +1,15 @@
 // Şirket Kartı (masaüstündeki "Şirket Kartı" sayfasının aynısı): şirketin kartı olmadığı için personelin şahsi kartıyla yapılan harcamaların defteri.
 // Harcama borcu artırır, ödeme (maaşa yatırma) bakiyeyi düşürür. Kartlar kendi `sirket_karti` tablosunda durur (kayıt = isim + islemler, esnaf defteriyle aynı biçim).
-import { h, kart, kartBasligi, segment, bosDurum, gunGruplu, sayfalamali, detayYenile, panelAc, toast } from "../ui.js";
+import { h, kart, kartBasligi, segment, aramaKutusu, bosDurum, gunGruplu, sayfalamali, detayYenile, panelAc, toast } from "../ui.js";
 import * as veri from "../veri.js";
 import { yurumeBakiyeleri } from "../hesap.js";
 import { formAc, onayAc, ekleDugmesi, islemDugmeleri } from "../form.js";
-import { yapistirCoz, aylikHarcamaSerisi } from "../sirket_karti_hesap.js";
+import { yapistirCoz, aylikHarcamaSerisi, islemSuz } from "../sirket_karti_hesap.js";
 import { trendGrafigi } from "../grafik.js";
 import { ayEtiketi } from "../ozet.js";
 import { para, paraKesin, tarihYaz, sirala } from "../bicim.js";
 
-export const durum = { secili: "", tip: "hepsi" };
+export const durum = { secili: "", tip: "hepsi", arama: "", bas: "", bit: "" };
 
 const kalanTonu = (k) => (k > 0.005 ? "kirmizi" : k < -0.005 ? "yesil" : "kehribar");
 const yenile = () => detayYenile({ kok: true });
@@ -138,15 +138,34 @@ export async function ciz() {
   ];
   if (!k) return h("div", { class: "sayfa" }, h("div", { class: "form" }, ...ust, duzen, bosDurum("Henüz kart eklenmemiş.")));
 
-  // Kalan borç kartın TÜM geçmişinden yürür; süzgeç yalnızca satırları gizler. Aynı gün sonradan girilen üstte.
+  // Kalan borç kartın TÜM geçmişinden yürür; süzgeç (tip, arama, tarih aralığı) yalnızca satırları gizler. Aynı gün sonradan girilen üstte.
   const bakiyeler = yurumeBakiyeleri(k.islemler);
-  const satirlar = k.islemler.map((i, sira) => ({ i, kalan: bakiyeler.get(i), sira }))
-    .sort((a, b) => (b.i.tarih ? b.i.tarih.getTime() : 0) - (a.i.tarih ? a.i.tarih.getTime() : 0) || b.sira - a.sira)
-    .filter(({ i }) => !((durum.tip === "harcama" && i.odeme) || (durum.tip === "odeme" && !i.odeme)));
+  const tumSatirlar = k.islemler.map((i, sira) => ({ i, kalan: bakiyeler.get(i), sira }))
+    .sort((a, b) => (b.i.tarih ? b.i.tarih.getTime() : 0) - (a.i.tarih ? a.i.tarih.getTime() : 0) || b.sira - a.sira);
   const kpi = (etiket, deger, ton, not) => h("section", { class: `kart esn-kpi ${ton}` }, h("p", { class: "kart-etiket" }, etiket), h("p", { class: "buyuk-sayi baslik" }, deger), not && h("p", { class: "soluk" }, not));
+
+  // Arama yazılırken ekran baştan çizilmez (odak kaybolmasın): yalnızca sonuç alanı yenilenir.
+  const sonucKap = h("div", { class: "form" });
+  const sonucCiz = () => {
+    const satirlar = islemSuz(tumSatirlar, durum);
+    const harcama = satirlar.reduce((t, x) => t + (x.i.odeme ? 0 : x.i.toplam), 0), odeme = satirlar.reduce((t, x) => t + (x.i.odeme ? x.i.toplam : 0), 0);
+    sonucKap.replaceChildren(
+      h("p", { class: "soluk ozet-satir" }, `${satirlar.length} işlem${satirlar.length ? ` · Harcama ${para(harcama)} · Ödeme ${para(odeme)}` : ""}`),
+      satirlar.length
+        ? sayfalamali(satirlar, gunGruplu(satirlar, (x) => islemSatiri(x, k.id, yaz), (x) => x.i.tarih, (gun) => {
+          const b = gun.reduce((t, x) => t + (x.i.odeme ? 0 : x.i.toplam), 0), o = gun.reduce((t, x) => t + (x.i.odeme ? x.i.toplam : 0), 0);
+          return [b ? `Harcama ${para(b)}` : "", o ? `Ödeme ${para(o)}` : ""].filter(Boolean).join(" · ");
+        }))
+        : bosDurum("Bu görünümde işlem yok."));
+  };
+  const tarihGirdisi = (alan, etiket) => {
+    const g = h("input", { class: "girdi", type: "date", value: durum[alan], "aria-label": etiket, onchange: () => { durum[alan] = g.value; sonucCiz(); } });
+    return h("label", { class: "alan" }, h("span", {}, etiket), g);
+  };
   const tipKap = h("div");
-  const tipCiz = () => tipKap.replaceChildren(segment([["hepsi", "Tümü"], ["harcama", "Harcamalar"], ["odeme", "Ödemeler"]], durum.tip, (t) => { durum.tip = t; yenile(); }));
+  const tipCiz = () => tipKap.replaceChildren(segment([["hepsi", "Tümü"], ["harcama", "Harcamalar"], ["odeme", "Ödemeler"]], durum.tip, (t) => { durum.tip = t; tipCiz(); sonucCiz(); }));
   tipCiz();
+  sonucCiz();
 
   const aylik = aylikHarcamaSerisi(k.islemler).map((x) => ({ ...x, etiket: ayEtiketi(x.ay) }));
 
@@ -156,13 +175,10 @@ export async function ciz() {
       kpi("Toplam Yapılan Ödeme", paraKesin(k.odenen), "yesil"),
       kpi("Güncel Kalan Borç", paraKesin(Math.abs(k.bakiye)), kalanTonu(k.bakiye), k.bakiye > 0.005 ? "Borcumuz var" : k.bakiye < -0.005 ? "Fazla ödeme" : "Hesap kapalı")),
     aylik.length > 0 && kart(kartBasligi("Aylık harcama"), trendGrafigi(aylik, null, { gelir: "Ödeme", gider: "Harcama", net: "Kalan borç", baslik: "Aylık harcama ve ödeme" })),
-    kart(tipKap),
-    satirlar.length
-      ? sayfalamali(satirlar, gunGruplu(satirlar, (x) => islemSatiri(x, k.id, yaz), (x) => x.i.tarih, (gun) => {
-        const b = gun.reduce((t, x) => t + (x.i.odeme ? 0 : x.i.toplam), 0), o = gun.reduce((t, x) => t + (x.i.odeme ? x.i.toplam : 0), 0);
-        return [b ? `Harcama ${para(b)}` : "", o ? `Ödeme ${para(o)}` : ""].filter(Boolean).join(" · ");
-      }))
-      : bosDurum("Bu görünümde işlem yok.")));
+    kart(aramaKutusu(durum.arama, (v) => { durum.arama = v; sonucCiz(); }, "Açıklama, tarih ya da tutar ara"),
+      h("div", { class: "alan" }, h("span", {}, "Tarih aralığı"), h("div", { class: "iki-sutun" }, tarihGirdisi("bas", "Başlangıç tarihi"), tarihGirdisi("bit", "Bitiş tarihi"))),
+      tipKap),
+    sonucKap));
 }
 
 // Bildirimden: kart seçilir (kayıt silinmişse false).

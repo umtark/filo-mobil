@@ -1,5 +1,20 @@
 // Şirket Kartı: Excel'den kopyalanan satırları (Tarih | Açıklama | Harcama | Ödeme | Bakiye) işlemlere çevirir (masaüstündeki sirket_karti.yapistir_coz ile aynı kural).
-import { ayAnahtari, ayEkle } from "./bicim.js";
+import { ayAnahtari, ayEkle, aramaNorm, isoTarih, tarihYaz, paraKesin } from "./bicim.js";
+// Liste süzgeci: tip (hepsi/harcama/odeme), tarih aralığı (bas/bit ISO, boş = sınırsız; aralık seçiliyken tarihsiz kayıt gizlenir) ve arama
+// (açıklama, tarih ya da tutarda; yazılan her sözcük geçmeli). satirlar: [{ i: { odeme, toplam, tarih: Date, aciklama } }]
+export function islemSuz(satirlar, { tip = "hepsi", arama = "", bas = "", bit = "" } = {}) {
+  const parcalar = aramaNorm(arama).split(" ").filter(Boolean);
+  return satirlar.filter(({ i }) => {
+    if ((tip === "harcama" && i.odeme) || (tip === "odeme" && !i.odeme)) return false;
+    const gun = i.tarih ? isoTarih(i.tarih) : "";
+    if ((bas || bit) && (!gun || (bas && gun < bas) || (bit && gun > bit))) return false;
+    if (!parcalar.length) return true;
+    const [yil, ay, ggun] = gun.split("-");
+    const norm = aramaNorm(`${i.aciklama || ""} ${gun ? `${ggun}.${ay}.${yil} ${tarihYaz(i.tarih)}` : ""} ${paraKesin(i.toplam)} ${i.toplam}`);
+    return parcalar.every((p) => norm.includes(p));
+  });
+}
+
 const TARIH = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/;
 const iki = (n) => String(n).padStart(2, "0");
 
