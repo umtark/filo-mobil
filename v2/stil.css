@@ -448,15 +448,24 @@ select.girdi.kart-sec { text-overflow: ellipsis; }   /* 16 px kalır (daha küç
 .sk-ust .karsilama { min-width: 0; }
 .sk-ust .dugme.kucuk { flex: none; margin: 0; min-height: 40px; }
 .sk-arac, .sk-tarih-ust { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.sk-tarih-ust { justify-content: space-between; }
+.sk-tarih-ust { justify-content: flex-end; margin-top: 8px; }
 .sk-arac { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .sk-arac > :first-child { grid-column: 1 / -1; }
 .sk-arac .dugme.kucuk, .sk-tarih-ust .dugme.kucuk { min-height: 36px; margin: 0; padding: 0 10px; }
-/* Kalan borç tam genişlikte üstte; toplamlar yan yana (minmax(0,1fr): uzun tutar kolonu taşırmaz) */
-.sk-kpi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.sk-kpi > :first-child { grid-column: 1 / -1; }
-.sk-kpi .kart { padding: 12px 14px; }
-.sk-kpi > :not(:first-child) .buyuk-sayi.baslik { font-size: 18px; overflow-wrap: anywhere; }
+/* Tek özet kartı: kalan borç büyük, toplam harcama / ödeme altında yan yana (minmax(0,1fr): uzun tutar kolonu taşırmaz) */
+.sk-ozet { padding: 14px 16px; }
+.sk-toplam { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--cizgi); }
+.sk-toplam-tutar { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sk-baslik { margin: 4px 0 0; font-size: 17px; font-weight: 600; }
+/* Katlanır bölümler (kart işlemleri, tarih aralığı, grafik): kapalıyken tek satır, işlemleri aşağı itmez */
+.sk-detay > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; font-size: 14px; font-weight: 600; color: var(--yazi); }
+.sk-detay > summary::-webkit-details-marker { display: none; }
+.sk-detay > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-left: auto; border: solid var(--soluk); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+.sk-detay[open] > summary::after { transform: rotate(-135deg); }
+.sk-detay > summary > .soluk { margin-left: 4px; font-weight: 400; }
+.sk-detay > summary:focus-visible { outline: 2px solid var(--ana); outline-offset: 2px; border-radius: 8px; }
+.sk-grafik { display: block; padding-top: 0; padding-bottom: 0; }
+.sk-grafik[open] { padding-bottom: 12px; }
 .sk-tarih .girdi { padding: 0 8px; font-size: 15px; }   /* dar ekranda gg.aa.yyyy kesilmesin */
 .sk-islem { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .sk-islem .dugme { min-height: 46px; padding: 0 10px; font-size: 15px; color: #fff; }
