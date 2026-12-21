@@ -245,10 +245,11 @@ export function sirketKartiPdf(ctx, k, satirlar, donemMetni) {
     sutunlar: [{ b: "Toplam Harcama", a: 28 }, { b: "Toplam Yapılan Ödeme", a: 28 }, { b: "Güncel Kalan Borç", a: 28 }],
     satirlar: [[{ m: tl(k.borc), renk: "#dc2626", kalin: true }, { m: tl(k.odenen), renk: "#059669", kalin: true }, { m: tl(Math.abs(k.bakiye)), kalin: true, renk: kalanRenk(k.bakiye) }]],
   });
-  ibareKutusu(b, k.bakiye, false);
+  b.paragraf(k.bakiye > 0.005 ? `Kartı kullanan personele borcumuz: ${tl(k.bakiye)}` : k.bakiye < -0.005 ? `Fazla ödeme yapılmış: ${tl(-k.bakiye)}` : "Hesap kapalı: borç bulunmuyor",
+    { boyut: 10, kalin: true, renk: kalanRenk(k.bakiye), sonrasi: 4 });
   const sirali = [...satirlar].reverse();
   b.tablo({
-    boyut: 8.5, baslikArka: "#334155", zebra: ["#f8fafc", "#eef2ff"], grid: "#e2e8f0",
+    boyut: 7.5, padXmm: 0.8, baslikArka: "#334155", zebra: ["#f8fafc", "#eef2ff"], grid: "#e2e8f0",
     sutunlar: [{ b: "Tarih", a: 10 }, { b: "Açıklama", a: 44, hiza: "sol" }, { b: "Harcama", a: 14, hiza: "sag" }, { b: "Ödeme", a: 14, hiza: "sag" }, { b: "Kalan Borç", a: 16, hiza: "sag" }],
     satirlar: sirali.map(({ i, kalan }) => [
       gg(i.tarih), i.aciklama || (i.odeme ? "Ödeme" : "-"),
