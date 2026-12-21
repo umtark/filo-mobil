@@ -247,8 +247,6 @@ export function sirketKartiPdf(ctx, k, satirlar, donemMetni) {
   });
   b.paragraf("", { boyut: 4, sonrasi: 2 });
   const sirali = [...satirlar].reverse();
-  // Liste kartın tamamıysa alttaki toplam satırı üstteki özetin tekrarı olur; yalnızca süzülmüş listede gösterilir.
-  const suzulmus = satirlar.length !== k.islemler.length;
   b.tablo({
     boyut: 7.5, padXmm: 0.8, baslikArka: "#334155", zebra: ["#f8fafc", "#eef2ff"], grid: "#e2e8f0",
     sutunlar: [{ b: "Tarih", a: 10 }, { b: "Açıklama", a: 44, hiza: "sol" }, { b: "Harcama", a: 14, hiza: "sag" }, { b: "Ödeme", a: 14, hiza: "sag" }, { b: "Kalan Borç", a: 16, hiza: "sag" }],
@@ -257,10 +255,6 @@ export function sirketKartiPdf(ctx, k, satirlar, donemMetni) {
       i.odeme ? "" : { m: tl(i.toplam), renk: "#dc2626" }, i.odeme ? { m: tl(i.toplam), renk: "#059669" } : "",
       { m: tl(kalan), renk: kalanRenk(kalan), kalin: true },
     ]),
-    ...(suzulmus ? {
-      toplam: ["", "Seçili dönem toplamı", { m: tl(toplamla(sirali.filter((x) => !x.i.odeme), (x) => x.i.toplam)), renk: "#dc2626" }, { m: tl(toplamla(sirali.filter((x) => x.i.odeme), (x) => x.i.toplam)), renk: "#059669" }, ""],
-      toplamArka: "#e2e8f0",
-    } : {}),
   });
 }
 
