@@ -6,6 +6,8 @@ import { yurumeBakiyeleri } from "../hesap.js";
 import { formAc, onayAc } from "../form.js";
 import { yapistirCoz, aylikHarcamaSerisi, islemSuz } from "../sirket_karti_hesap.js";
 import { trendGrafigi } from "../grafik.js";
+import { ciktiDugmeleri } from "../cikti.js";
+import { sirketKartiPdf } from "../cikti_muhasebe.js";
 import { ayEtiketi } from "../ozet.js";
 import { para, paraKesin, tarihYaz, sirala } from "../bicim.js";
 
@@ -199,6 +201,8 @@ export async function ciz() {
           h("div", { class: "iki-sutun sk-tarih" }, tarihGirdisi("bas", "Başlangıç tarihi"), tarihGirdisi("bit", "Bitiş tarihi")),
           h("div", { class: "sk-tarih-ust" }, h("button", { class: "dugme ikincil kucuk", type: "button", onclick: tumKayitlar }, "Tüm kayıtlar"))))),
     sonucKap,
+    h("div", { class: "cikti-grup" },
+      ciktiDugmeleri({ dosya: `sirket_karti_${k.isim.replace(/[^\p{L}\p{N}]+/gu, "_")}`, pdf: { yatay: true, altSol: "Şirket Kartı Hesap Ekstresi", uret: (c) => sirketKartiPdf(c, k, islemSuz(tumSatirlar, durum), tarihOzeti()) } })),
     aylik.length > 0 && h("details", { class: "kart sk-detay sk-grafik" }, h("summary", {}, "Aylık harcama grafiği"),
       trendGrafigi(aylik, null, { gelir: "Ödeme", gider: "Harcama", net: "Kalan borç", baslik: "Aylık harcama ve ödeme" }))));
 }

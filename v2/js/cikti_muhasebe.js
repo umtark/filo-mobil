@@ -233,6 +233,33 @@ export function esnaflarPdf(ctx, esnaflar) {
   }
 }
 
+// ════════════════════════════ ŞİRKET KARTI ════════════════════════════
+// satirlar: ekrandaki süzgeçten geçen [{ i, kalan }] (en yeni üstte); çıktıda eskiden yeniye yazılır. Üst özet kartın tüm geçmişine aittir (masaüstüyle aynı).
+export function sirketKartiPdf(ctx, k, satirlar, donemMetni) {
+  if (!satirlar.length) throw new Error(YOK);
+  const b = ctx.belge;
+  ctx.ust(ctx.firma ? `${ctx.firma} — ${k.isim}` : k.isim, { donem: false, firma: false });
+  b.paragraf(`Şirket Kartı Hesap Ekstresi  |  Tarih aralığı: ${donemMetni}`, { boyut: 10, kalin: true, renk: "#334155", sonrasi: 6 });
+  b.tablo({
+    boyut: 10, baslikArka: "#334155", zebra: ["#f0f9ff", "#f0f9ff"],
+    sutunlar: [{ b: "Toplam Harcama", a: 28 }, { b: "Toplam Yapılan Ödeme", a: 28 }, { b: "Güncel Kalan Borç", a: 28 }],
+    satirlar: [[{ m: tl(k.borc), renk: "#dc2626", kalin: true }, { m: tl(k.odenen), renk: "#059669", kalin: true }, { m: tl(Math.abs(k.bakiye)), kalin: true, renk: kalanRenk(k.bakiye) }]],
+  });
+  ibareKutusu(b, k.bakiye, false);
+  const sirali = [...satirlar].reverse();
+  b.tablo({
+    boyut: 8.5, baslikArka: "#334155", zebra: ["#f8fafc", "#eef2ff"], grid: "#e2e8f0",
+    sutunlar: [{ b: "Tarih", a: 10 }, { b: "Açıklama", a: 44, hiza: "sol" }, { b: "Harcama", a: 14, hiza: "sag" }, { b: "Ödeme", a: 14, hiza: "sag" }, { b: "Kalan Borç", a: 16, hiza: "sag" }],
+    satirlar: sirali.map(({ i, kalan }) => [
+      gg(i.tarih), i.aciklama || (i.odeme ? "Ödeme" : "-"),
+      i.odeme ? "" : { m: tl(i.toplam), renk: "#dc2626" }, i.odeme ? { m: tl(i.toplam), renk: "#059669" } : "",
+      { m: tl(kalan), renk: kalanRenk(kalan), kalin: true },
+    ]),
+    toplam: ["", "Listelenen Toplam", { m: tl(toplamla(sirali.filter((x) => !x.i.odeme), (x) => x.i.toplam)), renk: "#dc2626" }, { m: tl(toplamla(sirali.filter((x) => x.i.odeme), (x) => x.i.toplam)), renk: "#059669" }, ""],
+    toplamArka: "#e2e8f0",
+  });
+}
+
 function esnafSayfasi(ctx, e, ad) {
   const { satirlar, ozet } = esnafSatirlari(e, ctx);
   const m = matris(), birlestir = [];
