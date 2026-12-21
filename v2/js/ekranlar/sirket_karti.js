@@ -159,7 +159,7 @@ export async function ciz() {
     // Süzgeç yokken toplamlar üstteki özet kartında zaten var; tekrar yazılmaz. Süzgeç açıkken yalnızca görünen kayıtların toplamı gösterilir.
     const suzgecli = satirlar.length !== k.islemler.length;
     sonucKap.replaceChildren(
-      h("p", { class: "soluk ozet-satir" }, `${satirlar.length} işlem${suzgecli && satirlar.length ? ` · Süzülen: Harcama ${para(harcama)} · Ödeme ${para(odeme)}` : ""}`),
+      h("p", { class: "soluk ozet-satir" }, `${satirlar.length} işlem${suzgecli && satirlar.length ? ` · Bu listede: Harcama ${para(harcama)} · Ödeme ${para(odeme)}` : ""}`),
       satirlar.length
         ? sayfalamali(satirlar, gunGruplu(satirlar, (x) => islemSatiri(x, k.id, yaz), (x) => x.i.tarih, (gun) => {
           const b = gun.reduce((t, x) => t + (x.i.odeme ? 0 : x.i.toplam), 0), o = gun.reduce((t, x) => t + (x.i.odeme ? x.i.toplam : 0), 0);
