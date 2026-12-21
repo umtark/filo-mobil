@@ -1,4 +1,4 @@
-﻿// Arayüz yapı taşları: DOM yardımcısı, simgeler, bildirim, alt panel, detay ekranı yığını ve ortak bileşenler.
+// Arayüz yapı taşları: DOM yardımcısı, simgeler, bildirim, alt panel, detay ekranı yığını ve ortak bileşenler.
 // Veri hiçbir yerde innerHTML ile yazılmaz; her metin textContent olarak eklenir.
 
 export function h(etiket, ozellikler, ...cocuklar) {

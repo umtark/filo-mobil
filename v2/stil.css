@@ -443,6 +443,25 @@ body.detay-acik { overflow: hidden; }
 select.girdi { appearance: auto; }
 select.girdi.kart-sec { text-overflow: ellipsis; }   /* 16 px kalır (daha küçük yazı iOS'ta odaklanınca sayfayı yakınlaştırır); uzun ad ... ile kısalır, tamamı altındaki notta */
 .kart-sec-not { font-size: 13px; overflow-wrap: anywhere; }
+/* Şirket Kartı: başlıkta Yeni kart, kart seçiminin altında küçük kart işlemleri, harcama (kırmızı) ve ödeme (yeşil) düğmeleri yan yana; beyaz yazı */
+.sk-ust { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sk-ust .karsilama { min-width: 0; }
+.sk-ust .dugme.kucuk { flex: none; margin: 0; min-height: 40px; }
+.sk-arac, .sk-tarih-ust { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sk-tarih-ust { justify-content: space-between; }
+.sk-arac { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sk-arac > :first-child { grid-column: 1 / -1; }
+.sk-arac .dugme.kucuk, .sk-tarih-ust .dugme.kucuk { min-height: 36px; margin: 0; padding: 0 10px; }
+/* Kalan borç tam genişlikte üstte; toplamlar yan yana (minmax(0,1fr): uzun tutar kolonu taşırmaz) */
+.sk-kpi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sk-kpi > :first-child { grid-column: 1 / -1; }
+.sk-kpi .kart { padding: 12px 14px; }
+.sk-kpi > :not(:first-child) .buyuk-sayi.baslik { font-size: 18px; overflow-wrap: anywhere; }
+.sk-tarih .girdi { padding: 0 8px; font-size: 15px; }   /* dar ekranda gg.aa.yyyy kesilmesin */
+.sk-islem { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sk-islem .dugme { min-height: 46px; padding: 0 10px; font-size: 15px; color: #fff; }
+.dugme.harcama { background: #c0352a; border-color: #c0352a; }
+.dugme.odeme { background: #0f7a54; border-color: #0f7a54; }
 select.girdi.esn-liste { padding: 4px; }
 select.girdi.esn-liste option { padding: 10px 8px; border-radius: 8px; }
 /* ── Animasyonlu onay kutusu ve şifre gözü (masaüstüyle aynı kareler / ikonlar) ── */

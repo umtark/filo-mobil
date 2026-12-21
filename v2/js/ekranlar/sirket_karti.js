@@ -1,15 +1,17 @@
 // Şirket Kartı (masaüstündeki "Şirket Kartı" sayfasının aynısı): şirketin kartı olmadığı için personelin şahsi kartıyla yapılan harcamaların defteri.
 // Harcama borcu artırır, ödeme (maaşa yatırma) bakiyeyi düşürür. Kartlar kendi `sirket_karti` tablosunda durur (kayıt = isim + islemler, esnaf defteriyle aynı biçim).
-import { h, kart, kartBasligi, segment, aramaKutusu, bosDurum, gunGruplu, sayfalamali, detayYenile, panelAc, toast } from "../ui.js";
+import { h, ikon, kart, kartBasligi, segment, aramaKutusu, bosDurum, gunGruplu, sayfalamali, detayYenile, panelAc, toast } from "../ui.js";
 import * as veri from "../veri.js";
 import { yurumeBakiyeleri } from "../hesap.js";
-import { formAc, onayAc, ekleDugmesi, islemDugmeleri } from "../form.js";
+import { formAc, onayAc } from "../form.js";
 import { yapistirCoz, aylikHarcamaSerisi, islemSuz } from "../sirket_karti_hesap.js";
 import { trendGrafigi } from "../grafik.js";
 import { ayEtiketi } from "../ozet.js";
 import { para, paraKesin, tarihYaz, sirala } from "../bicim.js";
 
-export const durum = { secili: "", tip: "hepsi", arama: "", bas: "", bit: "" };
+// Tarih aralığı her zaman açık; varsayılan içinde bulunulan yılın Ocak – Aralık ayları (boş bırakılırsa sınırsız).
+const YIL = new Date().getFullYear();
+export const durum = { secili: "", tip: "hepsi", arama: "", bas: `${YIL}-01-01`, bit: `${YIL}-12-31` };
 
 const kalanTonu = (k) => (k > 0.005 ? "kirmizi" : k < -0.005 ? "yesil" : "kehribar");
 const yenile = () => detayYenile({ kok: true });
@@ -123,20 +125,21 @@ export async function ciz() {
   const k = liste.find((x) => x.id === durum.secili) || null;
 
   const ust = [
-    h("div", { class: "karsilama" }, h("h2", {}, "Şirket Kartı")),
+    h("div", { class: "sk-ust" },
+      h("div", { class: "karsilama" }, h("h2", {}, "Şirket Kartı")),
+      yaz && h("button", { class: "dugme ekle kucuk", type: "button", onclick: () => kartFormu(null) }, ikon("arti", 16), "Yeni kart")),
     liste.length > 0 && kart(h("label", { class: "alan" }, h("span", {}, "Kart seçiniz"),
       h("select", { class: "girdi kart-sec", "aria-label": "Kart seçiniz", onchange: (e) => { durum.secili = e.target.value; yenile(); } },
         liste.map((x) => h("option", { value: x.id, selected: x.id === durum.secili }, x.isim))),
-      k && h("span", { class: "soluk kart-sec-not" }, `${k.isim} · ${k.islemler.length} işlem`))),
+      k && h("span", { class: "soluk kart-sec-not" }, `${k.isim.length > 22 ? `${k.isim} · ` : ""}${k.islemler.length} işlem`)),
+    yaz && k && h("div", { class: "sk-arac" },
+      h("button", { class: "dugme ikincil kucuk", type: "button", onclick: () => yapistirPaneli(k) }, "Excel'den yapıştır"),
+      h("button", { class: "dugme ikincil kucuk", type: "button", onclick: () => kartFormu(k) }, "Adı düzenle"),
+      h("button", { class: "dugme tehlike kucuk", type: "button", onclick: () => kartSil(k) }, "Kartı sil"))),
   ];
-  const duzen = yaz && [
-    k && h("div", { class: "iki-sutun" },
-      h("button", { class: "dugme birincil", type: "button", onclick: () => islemFormu(k.id, null, false) }, "Harcama ekle"),
-      h("button", { class: "dugme birincil", type: "button", onclick: () => islemFormu(k.id, null, true) }, "Ödeme yap")),
-    ekleDugmesi("Yeni kart ekle", () => kartFormu(null)),
-    k && h("button", { class: "dugme ikincil genis", type: "button", onclick: () => yapistirPaneli(k) }, "Excel'den yapıştır"),
-    k && islemDugmeleri({ duzenle: () => kartFormu(k), sil: () => kartSil(k) }),
-  ];
+  const duzen = yaz && k && h("div", { class: "sk-islem" },
+    h("button", { class: "dugme harcama", type: "button", onclick: () => islemFormu(k.id, null, false) }, "Harcama ekle"),
+    h("button", { class: "dugme odeme", type: "button", onclick: () => islemFormu(k.id, null, true) }, "Ödeme yap"));
   if (!k) return h("div", { class: "sayfa" }, h("div", { class: "form" }, ...ust, duzen, bosDurum("Henüz kart eklenmemiş.")));
 
   // Kalan borç kartın TÜM geçmişinden yürür; süzgeç (tip, arama, tarih aralığı) yalnızca satırları gizler. Aynı gün sonradan girilen üstte.
@@ -159,10 +162,14 @@ export async function ciz() {
         }))
         : bosDurum("Bu görünümde işlem yok."));
   };
+  const tarihKutulari = [];
   const tarihGirdisi = (alan, etiket) => {
     const g = h("input", { class: "girdi", type: "date", value: durum[alan], "aria-label": etiket, onchange: () => { durum[alan] = g.value; sonucCiz(); } });
+    tarihKutulari.push([alan, g]);
     return h("label", { class: "alan" }, h("span", {}, etiket), g);
   };
+  // Boş tarih = sınırsız: tüm kayıtlar görünür
+  const tumKayitlar = () => { durum.bas = durum.bit = ""; tarihKutulari.forEach(([, g]) => { g.value = ""; }); sonucCiz(); };
   const tipKap = h("div");
   const tipCiz = () => tipKap.replaceChildren(segment([["hepsi", "Tümü"], ["harcama", "Harcamalar"], ["odeme", "Ödemeler"]], durum.tip, (t) => { durum.tip = t; tipCiz(); sonucCiz(); }));
   tipCiz();
@@ -171,13 +178,14 @@ export async function ciz() {
   const aylik = aylikHarcamaSerisi(k.islemler).map((x) => ({ ...x, etiket: ayEtiketi(x.ay) }));
 
   return h("div", { class: "sayfa" }, h("div", { class: "form" }, ...ust, duzen,
-    h("div", { class: "esn-kpi-grid" },
-      kpi("Toplam Harcama", paraKesin(k.borc), "kirmizi"),
-      kpi("Toplam Yapılan Ödeme", paraKesin(k.odenen), "yesil"),
-      kpi("Güncel Kalan Borç", paraKesin(Math.abs(k.bakiye)), kalanTonu(k.bakiye), k.bakiye > 0.005 ? "Borcumuz var" : k.bakiye < -0.005 ? "Fazla ödeme" : "Hesap kapalı")),
+    h("div", { class: "sk-kpi" },
+      kpi("Güncel Kalan Borç", paraKesin(Math.abs(k.bakiye)), kalanTonu(k.bakiye), k.bakiye > 0.005 ? "Borcumuz var" : k.bakiye < -0.005 ? "Fazla ödeme" : "Hesap kapalı"),
+      kpi("Toplam Harcama", para(Math.round(k.borc)), "kirmizi"),
+      kpi("Toplam Ödeme", para(Math.round(k.odenen)), "yesil")),
     aylik.length > 0 && kart(kartBasligi("Aylık harcama"), trendGrafigi(aylik, null, { gelir: "Ödeme", gider: "Harcama", net: "Kalan borç", baslik: "Aylık harcama ve ödeme" })),
-    kart(aramaKutusu(durum.arama, (v) => { durum.arama = v; sonucCiz(); }, "Açıklama, tarih ya da tutar ara"),
-      h("div", { class: "alan" }, h("span", {}, "Tarih aralığı"), h("div", { class: "iki-sutun" }, tarihGirdisi("bas", "Başlangıç tarihi"), tarihGirdisi("bit", "Bitiş tarihi"))),
+    kart(aramaKutusu(durum.arama, (v) => { durum.arama = v; sonucCiz(); }, "Açıklama, tarih, tutar ara"),
+      h("div", { class: "alan" }, h("div", { class: "sk-tarih-ust" }, h("span", {}, "Tarih aralığı"), h("button", { class: "dugme ikincil kucuk", type: "button", onclick: tumKayitlar }, "Tüm kayıtlar")),
+        h("div", { class: "iki-sutun sk-tarih" }, tarihGirdisi("bas", "Başlangıç tarihi"), tarihGirdisi("bit", "Bitiş tarihi"))),
       tipKap),
     sonucKap));
 }
