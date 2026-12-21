@@ -453,7 +453,7 @@ select.girdi.kart-sec { text-overflow: ellipsis; }   /* 16 px kalır (daha küç
 .sk-arac > :first-child { grid-column: 1 / -1; }
 .sk-arac .dugme.kucuk, .sk-tarih-ust .dugme.kucuk { min-height: 36px; margin: 0; padding: 0 10px; }
 /* Tek özet kartı: kalan borç büyük, toplam harcama / ödeme altında yan yana (minmax(0,1fr): uzun tutar kolonu taşırmaz) */
-.sk-ozet { padding: 14px 16px; }
+.sk-ozet { padding: 14px 16px; border-left: 0; }
 .sk-toplam { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--cizgi); }
 .sk-toplam-tutar { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .sk-baslik { margin: 4px 0 0; font-size: 17px; font-weight: 600; }
