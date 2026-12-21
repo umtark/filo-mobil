@@ -1,5 +1,7 @@
 // Arayüz yapı taşları: DOM yardımcısı, simgeler, bildirim, alt panel, detay ekranı yığını ve ortak bileşenler.
 // Veri hiçbir yerde innerHTML ile yazılmaz; her metin textContent olarak eklenir.
+import { altPanelSurukle } from "./anim/surukle.js";
+import { flipKaynagi, flipAc, flipKapat } from "./anim/flip.js";
 
 export function h(etiket, ozellikler, ...cocuklar) {
   const el = document.createElement(etiket);
@@ -92,10 +94,12 @@ export function toast(mesaj, tur = "") {
 export function panelAc(baslik, icerik, { odak = true } = {}) {
   const kapat = () => { arka.remove(); document.removeEventListener("keydown", tus); };
   const tus = (e) => { if (e.key === "Escape") kapat(); };
-  const arka = h("div", { class: "arka", onclick: (e) => { if (e.target === arka) kapat(); } },
-    h("div", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": baslik },
-      h("div", { class: "panel-ust" }, h("h2", {}, baslik), h("button", { class: "ikon-dugme", "aria-label": "Kapat", onclick: kapat }, ikon("kapat"))),
-      icerik));
+  const tutamac = h("div", { class: "panel-tutamac" },
+    h("span", { class: "panel-cizgi", "aria-hidden": "true" }),
+    h("div", { class: "panel-ust" }, h("h2", {}, baslik), h("button", { class: "ikon-dugme", "aria-label": "Kapat", onclick: kapat }, ikon("kapat"))));
+  const panel = h("div", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": baslik }, tutamac, icerik);
+  const arka = h("div", { class: "arka", onclick: (e) => { if (e.target === arka) kapat(); } }, panel);
+  altPanelSurukle(panel, tutamac, kapat);
   document.body.append(arka);
   document.addEventListener("keydown", tus);
   const ilk = arka.querySelector("input, select, textarea");
@@ -135,21 +139,30 @@ export async function detayYenile({ kok = false } = {}) {
   if (kok) kokYenileyici();
   await detayCiz(true);
 }
-
-let kapanisZamani = null;
+let flipKaynak = null, flipKapanis = null;   // açılışta büyüyülen kart ve kapanış animasyonu
 async function detayCiz(koru = false) {
   const kap = document.getElementById("detay");
   if (!kap) return;
   if (!yigin.length) {
     document.body.classList.remove("detay-acik");
-    const bitir = () => { kapanisZamani = null; if (yigin.length) return; kap.hidden = true; kap.replaceChildren(); kap.classList.remove("kapaniyor"); };
-    // Kapanışta ekran sağa doğru kayarak solar; hareket azaltma açıksa anında kapanır
+    const bitir = () => {
+      kapanisZamani = null; if (yigin.length) return;
+      if (flipKapanis) { flipKapanis.cancel(); flipKapanis = null; }
+      kap.hidden = true; kap.replaceChildren(); kap.classList.remove("kapaniyor", "flip"); kap.style.transformOrigin = ""; flipKaynak = null;
+    };
+    // Kapanışta ekran açıldığı karta geri küçülür (kart yoksa sağa kayarak solar); hareket azaltma açıksa anında kapanır
     if (kap.hidden || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)) { bitir(); return; }
     kap.classList.add("kapaniyor");
     clearTimeout(kapanisZamani);
-    kapanisZamani = setTimeout(bitir, 160);
+    flipKapanis = flipKaynak ? flipKapat(kap, flipKaynak) || null : null;
+    kapanisZamani = setTimeout(bitir, flipKapanis ? 200 : 160);
     return;
   }
+  clearTimeout(kapanisZamani);
+  if (flipKapanis) { flipKapanis.cancel(); flipKapanis = null; kap.classList.remove("flip"); kap.style.transformOrigin = ""; }
+  if (ilkAcilis) { flipKaynak = flipKaynagi(); if (flipKaynak) flipAc(kap, flipKaynak); }
+  kap.classList.remove("kapaniyor");
+  const ilkAcilis = kap.hidden
   clearTimeout(kapanisZamani);
   kap.classList.remove("kapaniyor");
   const { baslik, kur } = yigin[yigin.length - 1];

@@ -50,6 +50,7 @@ button { cursor: pointer; }
 #detay { position: fixed; inset: 0; z-index: 20; animation: gir .24s cubic-bezier(.22, 1, .36, 1); }
 #detay.kapaniyor { animation: cik .18s cubic-bezier(.22, 1, .36, 1) forwards; pointer-events: none; }
 body.detay-acik { overflow: hidden; }
+#detay.flip, #detay.kapaniyor.flip { animation: none; will-change: transform; }
 @keyframes gir { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes cik { to { transform: translateX(20px); opacity: 0; } }
 
@@ -319,7 +320,10 @@ body.detay-acik { overflow: hidden; }
 .panel {
   width: 100%; max-width: 640px; max-height: 92dvh; overflow-y: auto; background: var(--yuzey); border-radius: 20px 20px 0 0;
   padding: 16px var(--kenar) calc(20px + env(safe-area-inset-bottom)); box-shadow: var(--golge); animation: yuksel .28s cubic-bezier(.22, 1, .36, 1);
-}
+} { will-change: transform; overscroll-behavior: contain; }
+.panel-tutamac { margin: -8px calc(var(--kenar) * -1) 0; padding: 0 var(--kenar); cursor: grab; }
+.panel-cizgi { display: block; width: 40px; height: 4px; margin: 0 auto 6px; border-radius: 2px; background: var(--cizgi); }
+.panel
 .panel-ust { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .panel-ust h2 { font-size: 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 @keyframes sol { from { opacity: 0; } to { opacity: 1; } }
