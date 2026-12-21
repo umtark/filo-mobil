@@ -162,7 +162,7 @@ export async function ciz() {
         ? sayfalamali(satirlar, gunGruplu(satirlar, (x) => islemSatiri(x, k.id, yaz), (x) => x.i.tarih, (gun) => {
           const b = gun.reduce((t, x) => t + (x.i.odeme ? 0 : x.i.toplam), 0), o = gun.reduce((t, x) => t + (x.i.odeme ? x.i.toplam : 0), 0);
           return [b ? `Harcama ${para(b)}` : "", o ? `Ödeme ${para(o)}` : ""].filter(Boolean).join(" · ");
-        }))
+        }), 15)
         : bosDurum("Bu görünümde işlem yok."));
   };
   const tarihKutulari = [];
@@ -187,9 +187,8 @@ export async function ciz() {
   return h("div", { class: "sayfa" }, h("div", { class: "form" }, ...ust, duzen,
     // Tek özet kartı: kalan borç büyük, toplamlar altında küçük; işlemler hemen arkasından başlar
     h("section", { class: `kart esn-kpi sk-ozet ${kalanTonu(k.bakiye)}` },
-      h("p", { class: "kart-etiket" }, "Güncel kalan borç"),
+      h("p", { class: "kart-etiket" }, `Güncel kalan borç · ${k.bakiye > 0.005 ? "Borcumuz var" : k.bakiye < -0.005 ? "Fazla ödeme" : "Hesap kapalı"}`),
       h("p", { class: "buyuk-sayi" }, paraKesin(Math.abs(k.bakiye))),
-      h("p", { class: "soluk" }, k.bakiye > 0.005 ? "Borcumuz var" : k.bakiye < -0.005 ? "Fazla ödeme" : "Hesap kapalı"),
       h("div", { class: "sk-toplam" },
         h("div", {}, h("p", { class: "kart-etiket" }, "Toplam harcama"), h("p", { class: "sk-toplam-tutar kirmizi" }, para(Math.round(k.borc)))),
         h("div", {}, h("p", { class: "kart-etiket" }, "Toplam ödeme"), h("p", { class: "sk-toplam-tutar yesil" }, para(Math.round(k.odenen)))))),

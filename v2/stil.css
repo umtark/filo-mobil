@@ -48,7 +48,7 @@ button { cursor: pointer; }
   background: var(--zemin);
 }
 #detay { position: fixed; inset: 0; z-index: 20; animation: gir .24s cubic-bezier(.22, 1, .36, 1); }
-#detay.kapaniyor { animation: cik .16s ease-in forwards; pointer-events: none; }
+#detay.kapaniyor { animation: cik .18s cubic-bezier(.22, 1, .36, 1) forwards; pointer-events: none; }
 body.detay-acik { overflow: hidden; }
 @keyframes gir { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes cik { to { transform: translateX(20px); opacity: 0; } }
@@ -315,7 +315,7 @@ body.detay-acik { overflow: hidden; }
   width: 100%; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--cizgi); background: var(--yuzey2);
   color: var(--yazi); font-size: 16px;
 }
-.arka { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .55); animation: sol .15s ease-out; }
+.arka { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .55); animation: sol .22s cubic-bezier(.22, 1, .36, 1); }
 .panel {
   width: 100%; max-width: 640px; max-height: 92dvh; overflow-y: auto; background: var(--yuzey); border-radius: 20px 20px 0 0;
   padding: 16px var(--kenar) calc(20px + env(safe-area-inset-bottom)); box-shadow: var(--golge); animation: yuksel .28s cubic-bezier(.22, 1, .36, 1);
@@ -390,11 +390,11 @@ body.detay-acik { overflow: hidden; }
 
 /* ── Soldan açılan menü (masaüstündeki yan menü) ── */
 .cekmece-arka { position: fixed; inset: 0; z-index: 45; background: rgba(0, 0, 0, .55); animation: sol .28s ease-out; }
-.cekmece-arka.kapaniyor { opacity: 0; transition: opacity .22s ease-in; pointer-events: none; animation: none; }
-.cekmece-arka.kapaniyor .cekmece { transform: translateX(-100%); transition: transform .22s cubic-bezier(.4, 0, 1, 1); animation: none; }
+.cekmece-arka.kapaniyor { opacity: 0; transition: opacity .2s cubic-bezier(.22, 1, .36, 1); pointer-events: none; animation: none; }
+.cekmece-arka.kapaniyor .cekmece { transform: translateX(-100%); transition: transform .2s cubic-bezier(.22, 1, .36, 1); animation: none; }
 .cekmece {
   position: absolute; inset: 0 auto 0 0; width: min(70vw, 280px); display: flex; flex-direction: column;
-  background: var(--yuzey); border-right: 1px solid var(--cizgi); box-shadow: var(--golge); animation: soldan .3s cubic-bezier(.22, .8, .3, 1);
+  background: var(--yuzey); border-right: 1px solid var(--cizgi); box-shadow: var(--golge); animation: soldan .32s cubic-bezier(.22, 1, .36, 1);
   padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
 }
 @keyframes soldan { from { transform: translateX(-100%); } to { transform: none; } }
@@ -453,8 +453,9 @@ select.girdi.kart-sec { text-overflow: ellipsis; }   /* 16 px kalır (daha küç
 .sk-arac > :first-child { grid-column: 1 / -1; }
 .sk-arac .dugme.kucuk, .sk-tarih-ust .dugme.kucuk { min-height: 36px; margin: 0; padding: 0 10px; }
 /* Tek özet kartı: kalan borç büyük, toplam harcama / ödeme altında yan yana (minmax(0,1fr): uzun tutar kolonu taşırmaz) */
-.sk-ozet { padding: 14px 16px; border-left: 0; }
-.sk-toplam { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--cizgi); }
+.sk-ozet { padding: 10px 14px; border-left: 0; }
+.sk-ozet .buyuk-sayi { font-size: 26px; }
+.sk-toplam { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--cizgi); }
 .sk-toplam-tutar { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .sk-baslik { margin: 4px 0 0; font-size: 17px; font-weight: 600; }
 /* Katlanır bölümler (kart işlemleri, tarih aralığı, grafik): kapalıyken tek satır, işlemleri aşağı itmez */
@@ -487,11 +488,15 @@ select.girdi.esn-liste option { padding: 10px 8px; border-radius: 8px; }
 }
 /* ── Etkileşim hissi ── */
 button, a, [role="button"], input, select { touch-action: manipulation; }
-.dugme, .menu-kutu, .cip, .satir, .ikon-dugme, .segment-dugme, .onay-dugme { transition: transform .12s ease-out, filter .12s, background-color .15s, color .15s, border-color .15s, box-shadow .15s; }
-.dugme:active, .menu-kutu:active, .cip:active, .ikon-dugme:active, .segment-dugme:active { transform: scale(.96); }
+.dugme, .menu-kutu, .cip, .satir, .ikon-dugme, .segment-dugme, .onay-dugme { transition: transform .32s cubic-bezier(.34, 1.56, .64, 1), filter .12s, background-color .15s, color .15s, border-color .15s; }
+.dugme:active, .menu-kutu:active, .cip:active, .ikon-dugme:active, .segment-dugme:active { transform: scale(.97); transition: transform .1s cubic-bezier(.2, 0, 0, 1), filter .12s, background-color .15s; }
 .satir:active { background: var(--yuzey2); }
 .onay-dugme:active .onay-kutu { transform: scale(.9); }
-.onay-kutu { transition: transform .12s ease-out; }
+.onay-kutu { transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+/* Derinlik: panel/çekmece açıkken arka sayfa hafifçe geriye itilir */
+#icerik { transition: transform .3s cubic-bezier(.22, 1, .36, 1), filter .3s cubic-bezier(.22, 1, .36, 1); }
+body:has(.arka:not(.kapaniyor)) #icerik { transform: scale(.96); filter: brightness(.85); }
+@media (prefers-reduced-motion: reduce) { #icerik { transition: none; } body:has(.arka) #icerik { transform: none; filter: none; } }
 .ikon-dugme:active { background: var(--yuzey2); }
 .dugme.mesgul { cursor: progress; }
 #icerik > .sayfa { animation: belir .24s cubic-bezier(.22, 1, .36, 1); }
@@ -525,7 +530,7 @@ button, a, [role="button"], input, select { touch-action: manipulation; }
   transition: border-color .15s, background-color .15s, transform .12s ease-out;
 }
 .yontem-kart[aria-pressed="true"] { background: var(--yuzey2); border-color: color-mix(in srgb, var(--yazi) 34%, transparent); }
-.yontem-kart:active { transform: scale(.97); }
+.yontem-kart:active { transform: scale(.97); transition-duration: .1s; }
 .anim { display: block; flex: none; margin: 0 auto 6px; }
 .anim svg { display: block; }
 .yontem-ad { font-size: 13px; color: var(--soluk); }
