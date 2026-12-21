@@ -125,8 +125,9 @@ export async function ciz() {
   const ust = [
     h("div", { class: "karsilama" }, h("h2", {}, "Şirket Kartı")),
     liste.length > 0 && kart(h("label", { class: "alan" }, h("span", {}, "Kart seçiniz"),
-      h("select", { class: "girdi", "aria-label": "Kart seçiniz", onchange: (e) => { durum.secili = e.target.value; yenile(); } },
-        liste.map((x) => h("option", { value: x.id, selected: x.id === durum.secili }, `${x.isim} — ${paraKesin(Math.abs(x.bakiye))}`))))),
+      h("select", { class: "girdi kart-sec", "aria-label": "Kart seçiniz", onchange: (e) => { durum.secili = e.target.value; yenile(); } },
+        liste.map((x) => h("option", { value: x.id, selected: x.id === durum.secili }, x.isim))),
+      k && h("span", { class: "soluk kart-sec-not" }, `${k.isim} · ${k.islemler.length} işlem`))),
   ];
   const duzen = yaz && [
     k && h("div", { class: "iki-sutun" },

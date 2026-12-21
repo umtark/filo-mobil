@@ -441,6 +441,8 @@ body.detay-acik { overflow: hidden; }
 .iki-sutun { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .iki-sutun > .alan, input[type="date"].girdi { min-width: 0; }
 select.girdi { appearance: auto; }
+select.girdi.kart-sec { text-overflow: ellipsis; }   /* 16 px kalır (daha küçük yazı iOS'ta odaklanınca sayfayı yakınlaştırır); uzun ad ... ile kısalır, tamamı altındaki notta */
+.kart-sec-not { font-size: 13px; overflow-wrap: anywhere; }
 select.girdi.esn-liste { padding: 4px; }
 select.girdi.esn-liste option { padding: 10px 8px; border-radius: 8px; }
 /* ── Animasyonlu onay kutusu ve şifre gözü (masaüstüyle aynı kareler / ikonlar) ── */
