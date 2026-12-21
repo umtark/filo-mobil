@@ -28,7 +28,7 @@ function evir(hedef, kaynak) {
 
 // Açılış: hedef ekran, kaynak kartın dikdörtgeninden tam ekrana büyür; içerik ikinci yarıda belirir.
 export function flipAc(hedef, kaynak) {
-  if (azaltilmis() || !hedef.animate) return false;
+  if (azaltilmis() || !hedef.animate || document.body.classList.contains("geri-yukle")) return false;
   const baslangic = evir(hedef, kaynak);
   if (!baslangic) return false;
   hedef.classList.add("flip");

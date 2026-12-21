@@ -50,6 +50,8 @@ button { cursor: pointer; }
 #detay { position: fixed; inset: 0; z-index: 20; animation: gir .24s cubic-bezier(.22, 1, .36, 1); }
 #detay.kapaniyor { animation: cik .18s cubic-bezier(.22, 1, .36, 1) forwards; pointer-events: none; }
 body.detay-acik { overflow: hidden; }
+/* Durum geri yükleme: bellekten dönüşte ekran, panel ve liste animasyonsuz, anında yerine gelir */
+body.geri-yukle *, body.geri-yukle *::before, body.geri-yukle *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 #detay.flip, #detay.kapaniyor.flip { animation: none; will-change: transform; }
 @keyframes gir { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes cik { to { transform: translateX(20px); opacity: 0; } }

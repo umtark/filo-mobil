@@ -26,6 +26,7 @@ import * as profil from "./profil.js";
 import { metin, duz } from "./metin.js";
 import { kurulumIpucu } from "./kurulum.js";
 import { tercihYedekle } from "./yedek.js";
+import { sekmeKaydet, geriYukle, sonDurum, durumuSil } from "./durum_koruma.js";
 
 const kok = document.getElementById("uygulama");
 const HATIRLA_ANAHTARI = "filo2.hatirla";
@@ -111,6 +112,7 @@ function hataEkrani(mesaj, tekrar) {
 }
 
 function girisEkrani(hata = "") {
+  durumuSil();   // oturum yok: başka kullanıcıya eski ekran durumu gösterilmesin
   kabukAcik = false;
   durumAcik = false;
   const sirket = sirketBaslangici();
@@ -206,7 +208,11 @@ async function cikis() {
 }
 
 // ── Kabuk ───────────────────────────────────────────────────────────────────
+let geriYuklemeHakki = true;   // arka plandan bellekten silinip açılınca yalnızca ilk kabukta kalınan yere dönülür
 function kabuk() {
+  const bildirimAcilisi = /(^|[?&])[km]=/.test(location.search);
+  const kayitliDurum = geriYuklemeHakki && !bildirimAcilisi ? sonDurum() : null;
+  geriYuklemeHakki = false;
   cekmeceKapat(false);
   kabukAcik = true;
   durumAcik = false;
@@ -240,6 +246,8 @@ function kabuk() {
   const [hamIstenen, hamAlt] = location.hash.slice(1).split("/");
   const [istenen, istenenAlt] = hamIstenen === "yonetim" ? ["ayarlar", "yonetim"] : [hamIstenen, hamAlt];   // eski bağlantılar: #yonetim artık Ayarlar > Yönetim
   const ilk = ALT_CUBUK_SIRASI.map((id) => sekmeler.find((s) => s.id === id)).find(Boolean) || sekmeler[0];
+  // Adreste sekme yoksa ve yakın zamanda kapanmış bir oturum varsa kaldığı sekme, açık detay/panel ve kaydırma konumu anında geri gelir.
+  if (kayitliDurum && (!istenen || istenen === kayitliDurum.sekme) && sekmeler.some((s) => s.id === kayitliDurum.sekme)) { geriYukle(kayitliDurum, sekmeyeGit); return; }
   sekmeyeGit(sekmeler.some((s) => s.id === istenen) ? istenen : ilk.id, istenenAlt);
 }
 
@@ -314,6 +322,7 @@ export function sekmeyeGit(id, alt) {
   if (alt) aktifAlt[id] = alt;
   const secili = aktifAlt[id];
   history.replaceState(null, "", "#" + id + (secili ? "/" + secili : ""));
+  sekmeKaydet(id, secili);
   return sekmeCiz(id);
 }
 
@@ -522,18 +531,8 @@ bildirimGitAyarla(bildirimdenGit);
 
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
   navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.tur === "git") bildirimdenGit(e.data.hedef, e.data.kayit, e.data.mesaj); });
-  const onceden = Boolean(navigator.serviceWorker.controller);
-  let yenilendi = false;
-  // Yeni sürüm devreye girince açık kalmış sayfa eski kodla çalışmasın: uygulama arka plandaysa, öndeyse bir sonraki öne gelişinde yenilenir.
-  // Açık form/panel ya da süren bir kayıt işlemi varsa yenileme, işlem bitene kadar ertelenir; yarım girilen veri kaybolmaz.
-  const mesgul = () => api.yazmaSuruyor() || Boolean(document.querySelector(".arka")) || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
-  const guvenliYenile = () => { if (mesgul()) setTimeout(guvenliYenile, 3000); else location.reload(); };
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!onceden || yenilendi) return;
-    yenilendi = true;
-    if (document.hidden) guvenliYenile();
-    else document.addEventListener("visibilitychange", () => { if (!document.hidden) guvenliYenile(); }, { once: true });
-  });
+  // Yeni sürüm arka planda hazırlanır; sayfa ZORLA yenilenmez (kullanıcı bölünmez). Yeni dosyalar bir sonraki açılışta kullanılır
+  // (sw.js önce ağı dener, eski modüller zaten bellekte yüklüdür).
   navigator.serviceWorker.register("sw.js").then((kayit) => {
     document.addEventListener("visibilitychange", () => { if (!document.hidden) kayit.update().catch(() => {}); });
   }).catch(() => {});
