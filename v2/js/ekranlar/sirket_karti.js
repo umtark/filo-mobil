@@ -1,10 +1,12 @@
 // Şirket Kartı (masaüstündeki "Şirket Kartı" sayfasının aynısı): şirketin kartı olmadığı için personelin şahsi kartıyla yapılan harcamaların defteri.
 // Harcama borcu artırır, ödeme (maaşa yatırma) bakiyeyi düşürür. Kartlar kendi `sirket_karti` tablosunda durur (kayıt = isim + islemler, esnaf defteriyle aynı biçim).
-import { h, kart, segment, bosDurum, gunGruplu, sayfalamali, detayYenile, panelAc, toast } from "../ui.js";
+import { h, kart, kartBasligi, segment, bosDurum, gunGruplu, sayfalamali, detayYenile, panelAc, toast } from "../ui.js";
 import * as veri from "../veri.js";
 import { yurumeBakiyeleri } from "../hesap.js";
 import { formAc, onayAc, ekleDugmesi, islemDugmeleri } from "../form.js";
-import { yapistirCoz } from "../sirket_karti_hesap.js";
+import { yapistirCoz, aylikHarcamaSerisi } from "../sirket_karti_hesap.js";
+import { trendGrafigi } from "../grafik.js";
+import { ayEtiketi } from "../ozet.js";
 import { para, paraKesin, tarihYaz, sirala } from "../bicim.js";
 
 export const durum = { secili: "", tip: "hepsi" };
@@ -146,11 +148,14 @@ export async function ciz() {
   const tipCiz = () => tipKap.replaceChildren(segment([["hepsi", "Tümü"], ["harcama", "Harcamalar"], ["odeme", "Ödemeler"]], durum.tip, (t) => { durum.tip = t; yenile(); }));
   tipCiz();
 
+  const aylik = aylikHarcamaSerisi(k.islemler).map((x) => ({ ...x, etiket: ayEtiketi(x.ay) }));
+
   return h("div", { class: "sayfa" }, h("div", { class: "form" }, ...ust, duzen,
     h("div", { class: "esn-kpi-grid" },
       kpi("Toplam Harcama", paraKesin(k.borc), "kirmizi"),
       kpi("Toplam Yapılan Ödeme", paraKesin(k.odenen), "yesil"),
       kpi("Güncel Kalan Borç", paraKesin(Math.abs(k.bakiye)), kalanTonu(k.bakiye), k.bakiye > 0.005 ? "Borcumuz var" : k.bakiye < -0.005 ? "Fazla ödeme" : "Hesap kapalı")),
+    aylik.length > 0 && kart(kartBasligi("Aylık harcama"), trendGrafigi(aylik, null, { gelir: "Ödeme", gider: "Harcama", net: "Kalan borç", baslik: "Aylık harcama ve ödeme" })),
     kart(tipKap),
     satirlar.length
       ? sayfalamali(satirlar, gunGruplu(satirlar, (x) => islemSatiri(x, k.id, yaz), (x) => x.i.tarih, (gun) => {

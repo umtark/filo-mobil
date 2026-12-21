@@ -57,11 +57,12 @@ const guzelAdim = (x) => { const p = 10 ** Math.floor(Math.log10(Math.max(x, 1))
 let sayi = 0;
 
 // Aylık gelir/gider sütunları, net çizgisi ve altında çok hafif alan dolgusu. Sütun üstünde yazı yok (okunaklı kalsın): bir aya dokununca ayın tutarları üstte okunur.
-// seri: [{ ay, etiket, gelir, gider, net }]
-export function trendGrafigi(seri, secildi = null) {
+// seri: [{ ay, etiket, gelir, gider, net }]; ad: seri adlarını (gelir, gider, net, baslik) değiştirir (örn. Şirket Kartı: Ödeme / Harcama / Kalan borç).
+export function trendGrafigi(seri, secildi = null, ad = {}) {
+  const AD = { gelir: baslik("dash_income_label"), gider: baslik("dash_expense_label"), net: baslik("dash_net_label"), baslik: baslik("dash_trend_title"), ...ad };
   const n = seri.length;
   const KOL = 46, G = Math.max(340, n * KOL + 20), Y = 232, SOL = 6, SAG = 6, UST = 16, ALT = 40;
-  const enBuyuk = Math.max(1, ...seri.flatMap((x) => [x.gelir, x.gider]));
+  const enBuyuk = Math.max(1, ...seri.flatMap((x) => [x.gelir, x.gider, x.net]));
   const enKucuk = Math.min(0, ...seri.map((x) => x.net));
   const adim = guzelAdim((enBuyuk - enKucuk) / 3);
   const ust = Math.ceil(enBuyuk / adim) * adim, alt = enKucuk < 0 ? Math.floor(enKucuk / adim) * adim : 0;
@@ -90,7 +91,7 @@ export function trendGrafigi(seri, secildi = null) {
   };
   const kolonlar = seri.map((x, i) => {
     const yil = i === 0 || x.ay.endsWith("-01") ? `'${x.ay.slice(2, 4)}` : null;
-    return s("g", { class: "g-kolon", role: "button", tabindex: 0, "aria-label": `${ayAdi(x.ay)}: ${baslik("dash_income_label")} ${tl0(x.gelir)}, ${baslik("dash_expense_label")} ${tl0(x.gider)}, ${baslik("dash_net_label")} ${tl0(x.net)}` },
+    return s("g", { class: "g-kolon", role: "button", tabindex: 0, "aria-label": `${ayAdi(x.ay)}: ${AD.gelir} ${tl0(x.gelir)}, ${AD.gider} ${tl0(x.gider)}, ${AD.net} ${tl0(x.net)}` },
       s("rect", { class: "g-bant", x: cx(i) - gw / 2 + 1, y: 4, width: gw - 2, height: Y - 8, rx: 8 }),
       cubuk(x.gelir, "gelir", cx(i) - bw - 1.5, i), cubuk(x.gider, "gider", cx(i) + 1.5, i),
       s("text", { class: "g-eksen g-ay", x: cx(i), y: Y - 20, "text-anchor": "middle" }, x.etiket.slice(0, 3)),
@@ -99,7 +100,7 @@ export function trendGrafigi(seri, secildi = null) {
   });
   const noktalar = seri.map((x, i) => `${cx(i)},${y(x.net)}`);
   const alan = n > 1 && `M${cx(0)},${y(0)} L${noktalar.join(" L")} L${cx(n - 1)},${y(0)} Z`;
-  const svg = s("svg", { viewBox: `0 0 ${G} ${Y}`, class: "grafik-svg", role: "group", "aria-label": baslik("dash_trend_title"), style: `min-width:${G}px` },
+  const svg = s("svg", { viewBox: `0 0 ${G} ${Y}`, class: "grafik-svg", role: "group", "aria-label": AD.baslik, style: `min-width:${G}px` },
     s("defs", {}, s("linearGradient", { id: kimlik, x1: 0, y1: 0, x2: 0, y2: 1 }, s("stop", { offset: "0%", class: "g-alan-baslangic" }), s("stop", { offset: "100%", class: "g-alan-bitis" }))),
     izgara, alan && s("path", { class: "g-net-alan", d: alan, fill: `url(#${kimlik})` }), kolonlar,
     ortVar && ["gelir", "gider"].map((k) => s("line", { class: `g-ort ${k}`, x1: SOL, x2: G - SAG, y1: y(k === "gelir" ? ortGelir : ortGider), y2: y(k === "gelir" ? ortGelir : ortGider) })),
@@ -107,7 +108,7 @@ export function trendGrafigi(seri, secildi = null) {
     seri.map((x, i) => s("circle", { class: "g-nokta", cx: cx(i), cy: y(x.net), r: 3.6 })));
 
   const hucre = (ad, sinif) => { const deger = h("strong", {}); return { deger, el: h("div", { class: `g-okuma-hucre ${sinif}` }, h("span", {}, ad), deger) }; };
-  const gelir = hucre(baslik("dash_income_label"), "gelir"), gider = hucre(baslik("dash_expense_label"), "gider"), net = hucre(baslik("dash_net_label"), "net");
+  const gelir = hucre(AD.gelir, "gelir"), gider = hucre(AD.gider, "gider"), net = hucre(AD.net, "net");
   const donem = h("span", { class: "g-okuma-ay" });
   const okuma = h("div", { class: "g-okuma", "aria-live": "polite" }, donem, h("div", { class: "g-okuma-izgara" }, gelir.el, gider.el, net.el));
   const kolonEl = [...svg.querySelectorAll(".g-kolon")], noktaEl = [...svg.querySelectorAll(".g-nokta")];
@@ -142,8 +143,8 @@ export function trendGrafigi(seri, secildi = null) {
     });
     return d;
   };
-  const lejant = h("div", { class: "grafik-lejant" }, lejantDugme("gelir", baslik("dash_income_label")), lejantDugme("gider", baslik("dash_expense_label")), lejantDugme("net", baslik("dash_net_label")));
-  const ortNotu = ortVar && h("p", { class: "soluk g-ort-not" }, `Kesikli çizgiler aylık ortalama (${olcu.length} ay${olcu.length < dolu.length ? ", süren ay hariç" : ""}): ${baslik("dash_income_label")} ${tl0(ortGelir)} · ${baslik("dash_expense_label")} ${tl0(ortGider)}`);
+  const lejant = h("div", { class: "grafik-lejant" },   lejantDugme("gelir", AD.gelir), lejantDugme("gider", AD.gider), lejantDugme("net", AD.net));
+    const ortNotu = ortVar && h("p", { class: "soluk g-ort-not" }, `Kesikli çizgiler aylık ortalama (${olcu.length} ay${olcu.length < dolu.length ? ", süren ay hariç" : ""}): ${AD.gelir} ${tl0(ortGelir)} · ${AD.gider} ${tl0(ortGider)}`);
   const kap = h("div", { class: "grafik" }, okuma, kaydir, lejant, ortNotu);
   gorununce(kap, () => { kap.classList.add("calis"); kaydir.scrollLeft = kaydir.scrollWidth; });
   requestAnimationFrame(() => { kaydir.scrollLeft = kaydir.scrollWidth; });

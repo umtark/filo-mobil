@@ -1,6 +1,28 @@
 // Şirket Kartı: Excel'den kopyalanan satırları (Tarih | Açıklama | Harcama | Ödeme | Bakiye) işlemlere çevirir (masaüstündeki sirket_karti.yapistir_coz ile aynı kural).
+import { ayAnahtari, ayEkle } from "./bicim.js";
 const TARIH = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/;
 const iki = (n) => String(n).padStart(2, "0");
+
+// Aylık harcama/ödeme serisi (ilk işlemin ayından sonuncuya, aradaki boş aylar dahil). Grafikteki gelir = ödeme, gider = harcama, net = ay sonu kalan borç.
+// islemler: tarihi Date olan { odeme, toplam } kayıtları (veri.sirketKartlari); tarihsiz kayıtlar atlanır.
+export function aylikHarcamaSerisi(islemler) {
+  const aylik = new Map();
+  for (const i of islemler) {
+    if (!i.tarih) continue;
+    const ay = ayAnahtari(i.tarih), k = aylik.get(ay) || { gelir: 0, gider: 0 };
+    k[i.odeme ? "gelir" : "gider"] += i.toplam;
+    aylik.set(ay, k);
+  }
+  const aylar = [...aylik.keys()].sort();
+  const seri = [];
+  let kalan = 0;
+  for (let ay = aylar[0]; aylar.length && ay <= aylar[aylar.length - 1]; ay = ayEkle(ay, 1)) {
+    const k = aylik.get(ay) || { gelir: 0, gider: 0 };
+    kalan += k.gider - k.gelir;
+    seri.push({ ay, gelir: k.gelir, gider: k.gider, net: kalan });
+  }
+  return seri;
+}
 
 // Sekmeyle ayrılmış metin; tırnak içindeki hücreler satır sonu ve sekme içerebilir ("" = tırnak).
 export function tsvSatirlari(metin) {
