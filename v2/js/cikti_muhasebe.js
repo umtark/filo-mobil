@@ -242,12 +242,13 @@ export function sirketKartiPdf(ctx, k, satirlar, donemMetni) {
   b.paragraf(`Şirket Kartı Hesap Ekstresi  |  Tarih aralığı: ${donemMetni}`, { boyut: 10, kalin: true, renk: "#334155", sonrasi: 6 });
   b.tablo({
     boyut: 10, baslikArka: "#334155", zebra: ["#f0f9ff", "#f0f9ff"],
-    sutunlar: [{ b: "Toplam Harcama", a: 28 }, { b: "Toplam Yapılan Ödeme", a: 28 }, { b: "Güncel Kalan Borç", a: 28 }],
+    sutunlar: [{ b: "Toplam Harcama", a: 28 }, { b: "Toplam Yapılan Ödeme", a: 28 }, { b: k.bakiye > 0.005 ? "Güncel Kalan Borç (personele borcumuz)" : k.bakiye < -0.005 ? "Fazla Ödeme" : "Güncel Kalan Borç (hesap kapalı)", a: 28 }],
     satirlar: [[{ m: tl(k.borc), renk: "#dc2626", kalin: true }, { m: tl(k.odenen), renk: "#059669", kalin: true }, { m: tl(Math.abs(k.bakiye)), kalin: true, renk: kalanRenk(k.bakiye) }]],
   });
-  b.paragraf(k.bakiye > 0.005 ? `Kartı kullanan personele borcumuz: ${tl(k.bakiye)}` : k.bakiye < -0.005 ? `Fazla ödeme yapılmış: ${tl(-k.bakiye)}` : "Hesap kapalı: borç bulunmuyor",
-    { boyut: 10, kalin: true, renk: kalanRenk(k.bakiye), sonrasi: 4 });
+  b.paragraf("", { boyut: 4, sonrasi: 2 });
   const sirali = [...satirlar].reverse();
+  // Liste kartın tamamıysa alttaki toplam satırı üstteki özetin tekrarı olur; yalnızca süzülmüş listede gösterilir.
+  const suzulmus = satirlar.length !== k.islemler.length;
   b.tablo({
     boyut: 7.5, padXmm: 0.8, baslikArka: "#334155", zebra: ["#f8fafc", "#eef2ff"], grid: "#e2e8f0",
     sutunlar: [{ b: "Tarih", a: 10 }, { b: "Açıklama", a: 44, hiza: "sol" }, { b: "Harcama", a: 14, hiza: "sag" }, { b: "Ödeme", a: 14, hiza: "sag" }, { b: "Kalan Borç", a: 16, hiza: "sag" }],
@@ -256,8 +257,10 @@ export function sirketKartiPdf(ctx, k, satirlar, donemMetni) {
       i.odeme ? "" : { m: tl(i.toplam), renk: "#dc2626" }, i.odeme ? { m: tl(i.toplam), renk: "#059669" } : "",
       { m: tl(kalan), renk: kalanRenk(kalan), kalin: true },
     ]),
-    toplam: ["", "Listelenen Toplam", { m: tl(toplamla(sirali.filter((x) => !x.i.odeme), (x) => x.i.toplam)), renk: "#dc2626" }, { m: tl(toplamla(sirali.filter((x) => x.i.odeme), (x) => x.i.toplam)), renk: "#059669" }, ""],
-    toplamArka: "#e2e8f0",
+    ...(suzulmus ? {
+      toplam: ["", "Seçili dönem toplamı", { m: tl(toplamla(sirali.filter((x) => !x.i.odeme), (x) => x.i.toplam)), renk: "#dc2626" }, { m: tl(toplamla(sirali.filter((x) => x.i.odeme), (x) => x.i.toplam)), renk: "#059669" }, ""],
+      toplamArka: "#e2e8f0",
+    } : {}),
   });
 }
 
