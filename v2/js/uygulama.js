@@ -27,6 +27,7 @@ import { metin, duz } from "./metin.js";
 import { kurulumIpucu } from "./kurulum.js";
 import { tercihYedekle } from "./yedek.js";
 import { sekmeKaydet, geriYukle, sonDurum, durumuSil } from "./durum_koruma.js";
+import { gecmisiHazirla, sekmeGecmisi, geriDinle } from "./gecmis.js";
 
 const kok = document.getElementById("uygulama");
 const HATIRLA_ANAHTARI = "filo2.hatirla";
@@ -246,6 +247,7 @@ function kabuk() {
   const [hamIstenen, hamAlt] = location.hash.slice(1).split("/");
   const [istenen, istenenAlt] = hamIstenen === "yonetim" ? ["ayarlar", "yonetim"] : [hamIstenen, hamAlt];   // eski bağlantılar: #yonetim artık Ayarlar > Yönetim
   const ilk = ALT_CUBUK_SIRASI.map((id) => sekmeler.find((s) => s.id === id)).find(Boolean) || sekmeler[0];
+  gecmisiHazirla(anaSekme());   // geri tuşu için: geçmişin tabanında ana sayfa girişi (adreste istenen sekme yukarıda okundu)
   // Adreste sekme yoksa ve yakın zamanda kapanmış bir oturum varsa kaldığı sekme, açık detay/panel ve kaydırma konumu anında geri gelir.
   if (kayitliDurum && (!istenen || istenen === kayitliDurum.sekme) && sekmeler.some((s) => s.id === kayitliDurum.sekme)) { geriYukle(kayitliDurum, sekmeyeGit); return; }
   sekmeyeGit(sekmeler.some((s) => s.id === istenen) ? istenen : ilk.id, istenenAlt);
@@ -312,9 +314,10 @@ function cekmeceKapat(odak = true) {
 }
 
 // Şirket logosu: ana sayfaya (yoksa ilk izinli sekmeye) götürür.
+const anaSekme = () => (gorunenSekmeler.find((s) => s.id === "dashboard") || gorunenSekmeler[0] || {}).id;
 function anaSayfa() {
-  const hedef = gorunenSekmeler.find((s) => s.id === "dashboard") || gorunenSekmeler[0];
-  if (hedef) sekmeyeGit(hedef.id);
+  const hedef = anaSekme();
+  if (hedef) sekmeyeGit(hedef);
 }
 
 export function sekmeyeGit(id, alt) {
@@ -322,10 +325,30 @@ export function sekmeyeGit(id, alt) {
   if (id === "sirket_karti") sirketKarti.sekmeAcildi();   // sekme açılınca tarih aralığı kartın son kapanışına göre yeniden belirlenir (yenileme ve veri tazelemede değil)
   if (alt) aktifAlt[id] = alt;
   const secili = aktifAlt[id];
-  history.replaceState(null, "", "#" + id + (secili ? "/" + secili : ""));
+  sekmeGecmisi(id, secili, anaSekme());
   sekmeKaydet(id, secili);
   return sekmeCiz(id);
 }
+
+// Geri tuşu: sekmedeyken ana sayfaya döner, ana sayfadayken uygulamadan çıkar (bkz. gecmis.js). Açık menü/panel varsa geri yalnızca onu kapatır.
+geriDinle({
+  hazir: () => kabukAcik && !document.body.classList.contains("detay-acik"),
+  aktif: () => ({ id: aktif, alt: aktifAlt[aktif] }),
+  var: (id) => gorunenSekmeler.some((s) => s.id === id),
+  katmanKapat: () => {
+    const panel = document.querySelector(".arka");
+    if (!cekmece && !panel) return false;
+    cekmeceKapat(false);
+    if (panel) panel.remove();
+    return true;
+  },
+  ac: (id, alt) => {
+    if (alt) aktifAlt[id] = alt;
+    if (id === "sirket_karti") sirketKarti.sekmeAcildi();
+    sekmeKaydet(id, aktifAlt[id]);
+    sekmeCiz(id);
+  },
+});
 
 const yeniden = () => sekmeCiz(aktif, true);
 
@@ -485,7 +508,7 @@ function acilisKaydi() {
   const q = new URLSearchParams(location.search), k = q.get("k"), m = q.get("m");
   if (!k && !m) return;
   q.delete("k"); q.delete("m");
-  history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+  history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
   const modul = location.hash.slice(1).split("/")[0] || "";
   setTimeout(async () => {
     const tablo = MODUL_TABLO[modul];
