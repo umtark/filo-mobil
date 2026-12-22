@@ -12,6 +12,7 @@ import * as muhasebe from "./ekranlar/muhasebe.js";
 import * as filo from "./ekranlar/filo.js";
 import * as kiralik from "./ekranlar/kiralik.js";
 import * as sirketKarti from "./ekranlar/sirket_karti.js";
+import * as yemek from "./ekranlar/yemek.js";
 import * as hesap from "./ekranlar/hesap.js";
 import * as evrak from "./ekranlar/evrak.js";
 import * as kullanicilar from "./ekranlar/kullanicilar.js";
@@ -40,7 +41,7 @@ const depoYaz = (a, d) => { try { if (d) localStorage.setItem(a, d); else localS
 const EKRANLAR = {
   dashboard: () => bugun.ciz(sekmeyeGit),
   sirket_evrak: () => evrak.ciz(),
-  sirket_karti: () => sirketKarti.ciz(),
+  sirket_karti: (alt) => (alt === "yemek" ? yemek.ciz() : sirketKarti.ciz()),
   fatura: (alt) => muhasebe.faturaSayfasi(alt),
   arac: (alt) => filo.aracSayfasi(alt),
   kiralik: (alt) => kiralik.ciz(alt),
@@ -322,7 +323,7 @@ function anaSayfa() {
 
 export function sekmeyeGit(id, alt) {
   tumDetaylariKapat();
-  if (id === "sirket_karti") sirketKarti.sekmeAcildi();   // sekme açılınca tarih aralığı kartın son kapanışına göre yeniden belirlenir (yenileme ve veri tazelemede değil)
+  if (id === "sirket_karti") { sirketKarti.sekmeAcildi(); yemek.sekmeAcildi(); }   // sekme açılınca tarih aralıkları yeniden belirlenir (yenileme ve veri tazelemede değil)
   if (alt) aktifAlt[id] = alt;
   const secili = aktifAlt[id];
   sekmeGecmisi(id, secili, anaSekme());
@@ -344,7 +345,7 @@ geriDinle({
   },
   ac: (id, alt) => {
     if (alt) aktifAlt[id] = alt;
-    if (id === "sirket_karti") sirketKarti.sekmeAcildi();
+    if (id === "sirket_karti") { sirketKarti.sekmeAcildi(); yemek.sekmeAcildi(); }
     sekmeKaydet(id, aktifAlt[id]);
     sekmeCiz(id);
   },

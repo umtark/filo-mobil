@@ -5,6 +5,7 @@ import { MENU } from "./menu.js";
 import { okulListesi, servisKullanmayanListesi, servisListesi, faturaKaydi, esnafKaydi, aracKaydi, akaryakitListesi, icHizmetListesi } from "./hesap.js";
 import * as dn from "./donem.js";
 import * as kh from "./kiralik_hesap.js";
+import { yerKaydi } from "./yemek_hesap.js";
 import * as kalici from "./kalici_depo.js";
 import { degisimOzeti, kayitOzeti } from "./degisiklik.js";
 
@@ -248,6 +249,7 @@ export const okulServisler = () => okulGorunumu().then(servisListesi);
 export const faturalar = () => ham("faturalar").then((l) => l.map(faturaKaydi));
 export const esnaflar = () => ham("esnaflar").then((l) => l.map(esnafKaydi));
 export const sirketKartlari = () => ham("sirket_karti").then((l) => l.map(esnafKaydi));   // kart = esnaf defteriyle aynı biçim (isim + islemler)
+export const yemekYerleri = () => ham("yemek_puantaj").then((l) => l.map(yerKaydi));   // yer = isim + urunler + gunler + odemeler (yemek_hesap.js)
 export const akaryakit = async () => {
   const [satirlar, araclar] = await Promise.all([ham("akaryakit"), ham("araclar")]);
   return akaryakitListesi(satirlar, araclar);
@@ -291,6 +293,7 @@ const BILDIRIM = {
   araclar: ["Araç", (k) => k.plaka],
   esnaflar: ["Esnaf", (k) => k.isim],
   sirket_karti: ["Şirket Kartı", (k) => k.isim],
+  yemek_puantaj: ["Yemek Puantajı", (k) => k.isim],
   akaryakit: ["Akaryakıt", (k) => k.plaka_yedek || k.istasyon],
   ic_hizmetler: ["İç Hizmet", (k) => k.gidilen_yer],
   okul_ogrenciler: ["Okul", (k) => k.ad_soyad || k.plaka],

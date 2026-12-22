@@ -3,6 +3,7 @@
 import { sayiTr, tl, gg, matris, genislikler, toplamla, tarihSirasi } from "./cikti_yardim.js";
 import { etiket as me } from "./metin.js";
 import { faturaGelirMi, faturaIsaret } from "./hesap.js";
+import { toplamlar, saglama } from "./yemek_hesap.js";
 
 const p2 = (n) => String(n).padStart(2, "0");
 const YOK = "Dışa aktarılacak kayıt yok.";
@@ -256,6 +257,87 @@ export function sirketKartiPdf(ctx, k, satirlar, donemMetni) {
       { m: tl(kalan), renk: kalanRenk(kalan), kalin: true },
     ]),
   });
+}
+
+// ════════════════════════════ YEMEK PUANTAJI ════════════════════════════
+// d: ekrandaki dönemin özeti (yemek_hesap.donemOzeti); kesilen: yemekçinin kestiği tutar (sağlama), yoksa null. Üst özet dönemi, alt kısım tüm ödemeleri ve kalan borcu gösterir.
+const isoGg = (iso) => iso.split("-").reverse().join(".");
+const HAFTA = new Intl.DateTimeFormat("tr-TR", { weekday: "short" });
+const gunBicimi = (iso) => `${isoGg(iso)} ${HAFTA.format(new Date(`${iso}T12:00:00`))}`;
+const fiyatBicimi = (u) => (u.fiyatlar.length === 1 ? tl(u.fiyatlar[0]) : `${tl(Math.min(...u.fiyatlar))} – ${tl(Math.max(...u.fiyatlar))}`);
+const saglamaMetni = (s) => (s.durum === "esit" ? "Tutarlar eşit" : s.durum === "fazla" ? `Yemekçi ${tl(s.fark)} fazla yazmış` : `Yemekçi ${tl(-s.fark)} eksik yazmış`);
+const saglamaRenk = (s) => (s.durum === "fazla" ? "#dc2626" : s.durum === "eksik" ? "#b45309" : "#059669");
+
+export function yemekPdf(ctx, yer, d, aralik, kesilen) {
+  if (!d.gunler.length) throw new Error(YOK);
+  const b = ctx.belge, t = toplamlar(yer), s = kesilen ? saglama(d.tutar, kesilen) : null;
+  ctx.ust(ctx.firma ? `${ctx.firma} — ${yer.isim}` : yer.isim, { donem: false, firma: false });
+  b.paragraf(`Yemek Puantajı  |  Dönem: ${aralik}`, { boyut: 10, kalin: true, renk: "#334155", sonrasi: 6 });
+  b.tablo({
+    boyut: 10, baslikArka: "#334155", zebra: ["#f0f9ff", "#f0f9ff"],
+    sutunlar: [{ b: "Toplam Adet", a: 1 }, { b: "Dönem Tutarı", a: 1 }, ...(s ? [{ b: "Yemekçinin Tutarı", a: 1 }, { b: "Sağlama", a: 2 }] : [])],
+    satirlar: [[{ m: String(d.adet), kalin: true }, { m: tl(d.tutar), kalin: true }, ...(s ? [{ m: tl(kesilen), kalin: true }, { m: saglamaMetni(s), kalin: true, renk: saglamaRenk(s) }] : [])]],
+  });
+  b.paragraf("", { boyut: 4, sonrasi: 2 });
+  b.baslik("Ürün Özeti", 11);
+  b.tablo({
+    boyut: 9, baslikArka: "#334155", zebra: ["#f8fafc", "#eef2ff"], grid: "#e2e8f0",
+    sutunlar: [{ b: "Ürün", a: 3, hiza: "sol" }, { b: "Adet", a: 1, hiza: "sag" }, { b: "Birim Fiyat", a: 2, hiza: "sag" }, { b: "Tutar", a: 2, hiza: "sag" }],
+    satirlar: [...d.urunler.map((u) => [u.ad, String(u.adet), fiyatBicimi(u), tl(u.tutar)]), [{ m: "TOPLAM", kalin: true }, { m: String(d.adet), kalin: true }, "", { m: tl(d.tutar), kalin: true }]],
+  });
+  b.paragraf("", { boyut: 4, sonrasi: 2 });
+  b.baslik("Günlük Döküm", 11);
+  b.tablo({
+    boyut: 8, padXmm: 0.8, baslikArka: "#334155", zebra: ["#f8fafc", "#eef2ff"], grid: "#e2e8f0",
+    sutunlar: [{ b: "Tarih", g: 26 }, { b: "Yemekler", a: 1, hiza: "sol" }, { b: "Adet", g: 14, hiza: "sag" }, { b: "Tutar", g: 28, hiza: "sag" }],
+    satirlar: d.gunler.map((g) => [gunBicimi(g.gun), g.satirlar.map((x) => `${x.adet} ${x.ad}`).join(", "), String(g.adet), tl(g.tutar)]),
+  });
+  if (yer.odemeler.length) {
+    b.paragraf("", { boyut: 4, sonrasi: 2 });
+    b.baslik("Ödemeler", 11);
+    b.tablo({
+      boyut: 8, padXmm: 0.8, baslikArka: "#334155", zebra: ["#f8fafc", "#f0fdf4"], grid: "#e2e8f0",
+      sutunlar: [{ b: "Ödeme Tarihi", g: 28 }, { b: "Açıklama", a: 1, hiza: "sol" }, { b: "Kapattığı Gün", g: 30 }, { b: "Tutar", g: 28, hiza: "sag" }],
+      satirlar: yer.odemeler.map((o) => [gg(o.tarih), o.aciklama || "Ödeme", o.kapsam ? isoGg(o.kapsam) : "-", { m: tl(o.tutar), renk: "#059669" }]),
+    });
+  }
+  b.paragraf("", { boyut: 4, sonrasi: 2 });
+  b.paragraf(`Güncel kalan borç (tüm kayıtlar): ${tl(Math.abs(t.kalan))}${t.kalan > 0.005 ? " — borcumuz var" : t.kalan < -0.005 ? " — fazla ödeme" : " — hesap kapalı"}`, { boyut: 10, kalin: true, renk: kalanRenk(t.kalan), hiza: "sag" });
+}
+
+export function yemekXlsx(ctx, yer, d, aralik, kesilen) {
+  if (!d.gunler.length) throw new Error(YOK);
+  const t = toplamlar(yer), s = kesilen ? saglama(d.tutar, kesilen) : null;
+  const m = matris(), birlestir = [], u = d.urunler, son = 3 + u.length;
+  let r = 1;
+  if (ctx.firma) { m.koy(1, 1, { v: ctx.firma, b: true, boyut: 14, hiza: "orta" }); birlestir.push([1, 1, 1, son]); r = 3; }
+  m.koy(r, 1, { v: `${yer.isim} — Yemek Puantajı (${aralik})`, b: true, boyut: 12 });
+  r += 1;
+  ["Tarih", ...u.map((x) => x.ad), "Toplam Adet", "Tutar"].forEach((x, i) => m.koy(r, i + 1, { v: x, b: true, renk: "#ffffff", arka: "#334155", hiza: "orta", kenar: true }));
+  const ilk = r + 1;
+  d.gunler.forEach((g, k) => {
+    const y = ilk + k;
+    m.koy(y, 1, { v: gunBicimi(g.gun), kenar: true });
+    u.forEach((x, i) => { const sat = g.satirlar.find((z) => z.urunId === x.urunId); m.koy(y, 2 + i, { v: sat ? sat.adet : "", kenar: true, hiza: "sag" }); });
+    m.koy(y, 2 + u.length, { v: g.adet, kenar: true, hiza: "sag" });
+    m.koy(y, 3 + u.length, { v: g.tutar, kenar: true, fmt: "para", hiza: "sag" });
+  });
+  const bitis = ilk + d.gunler.length - 1, rt = bitis + 1, harf = (c) => String.fromCharCode(64 + c);
+  m.koy(rt, 1, { v: "TOPLAM", b: true });
+  u.forEach((x, i) => m.koy(rt, 2 + i, { f: `SUM(${harf(2 + i)}${ilk}:${harf(2 + i)}${bitis})`, v: x.adet, b: true, hiza: "sag" }));
+  m.koy(rt, 2 + u.length, { f: `SUM(${harf(2 + u.length)}${ilk}:${harf(2 + u.length)}${bitis})`, v: d.adet, b: true, hiza: "sag" });
+  m.koy(rt, son, { f: `SUM(${harf(son)}${ilk}:${harf(son)}${bitis})`, v: d.tutar, b: true, fmt: "para", hiza: "sag" });
+  let y = rt + 2;
+  if (s) {
+    m.koy(y, 1, { v: "Yemekçinin kestiği tutar:", b: true }); m.koy(y, son, { v: kesilen, b: true, fmt: "para", hiza: "sag" });
+    m.koy(y + 1, 1, { v: "Sağlama:", b: true }); m.koy(y + 1, son, { v: s.fark, b: true, fmt: "para", hiza: "sag", renk: saglamaRenk(s) });
+    m.koy(y + 1, 2, { v: saglamaMetni(s), b: true, renk: saglamaRenk(s) });
+    y += 3;
+  }
+  m.koy(y, 1, { v: `Güncel kalan borç (tüm kayıtlar): ${tl(Math.abs(t.kalan))}`, b: true, renk: kalanRenk(t.kalan) });
+  birlestir.push([y, 1, y, son]);
+  const sayfa = m.satirlar();
+  return [{ ad: "Günlük Döküm", satirlar: sayfa, birlestir, genislik: genislikler(sayfa, { atla: [1, r - 1, y], alt: 8 }), dondur: r }];
 }
 
 function esnafSayfasi(ctx, e, ad) {

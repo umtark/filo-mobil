@@ -484,6 +484,19 @@ select.girdi.kart-sec { text-overflow: ellipsis; }   /* 16 px kalır (daha küç
 .sk-islem .dugme { min-height: 46px; padding: 0 10px; font-size: 15px; color: #fff; }
 .dugme.harcama { background: #c0352a; border-color: #c0352a; }
 .dugme.odeme { background: #0f7a54; border-color: #0f7a54; }
+/* Yemek puantajı: gün girişindeki ürün satırı ve adet sayacı (− 3 +), sağlama sonucu */
+.yemek-satir { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--cizgi); }
+.yemek-satir:last-of-type { border-bottom: 0; }
+.yemek-ad { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sayac { display: flex; align-items: center; gap: 6px; flex: none; }
+.sayac .ikon-dugme { width: 46px; height: 46px; }
+.sayac .girdi { width: 62px; min-height: 46px; padding: 0 4px; text-align: center; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.yemek-hizli { display: flex; gap: 8px; margin-top: 8px; }
+.yemek-hizli .dugme.kucuk { min-height: 40px; margin: 0; }
+.saglama-sonuc { padding: 10px 12px; border-radius: 12px; background: var(--yuzey2); font-weight: 600; overflow-wrap: anywhere; }
+.saglama-sonuc.fazla { color: var(--kirmizi); }
+.saglama-sonuc.eksik { color: var(--kehribar); }
+.saglama-sonuc.esit { color: var(--yesil); }
 select.girdi.esn-liste { padding: 4px; }
 select.girdi.esn-liste option { padding: 10px 8px; border-radius: 8px; }
 /* ── Animasyonlu onay kutusu ve şifre gözü (masaüstüyle aynı kareler / ikonlar) ── */
