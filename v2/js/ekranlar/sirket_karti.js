@@ -114,7 +114,7 @@ function islemSatiri({ i, kalan }, kartId, yaz) {
   const govde = [
     h("span", { class: "satir-metin" }, h("span", { class: "satir-baslik" }, i.aciklama || (i.odeme ? "Ödeme" : "-")), h("span", { class: "satir-alt" }, tarihYaz(i.tarih))),
     h("span", { class: "satir-sag " + (i.odeme ? "yesil" : "kirmizi") },
-      h("span", { class: "satir-tutar" }, (i.odeme ? "−" : "+") + paraKesin(i.toplam)),
+      h("span", { class: "satir-tutar" }, (i.odeme ? "" : "+") + paraKesin(i.toplam)),
       h("span", { class: "satir-alt " + ton }, `Kalan borç: ${ok}${paraKesin(Math.abs(kalan))}`)),
   ];
   return yaz && i.id
