@@ -271,7 +271,8 @@ async function akaryakitEkrani() {
       kart(h("p", { class: "kart-etiket" }, me("petrol_toplam_borc")), h("p", { class: "buyuk-sayi" }, para(tutar)), h("p", { class: "soluk" }, `${alim.length} alım${litre ? ` · ${sayiYaz(litre)} lt` : ""}`)),
       aramaKutusu(d.arama, (v) => { d.arama = v; ara(); }, mb("ara_istasyon")),
       ciktiDugmeleri({ dosya: "akaryakit_ekstre", donem: true, varsayilanAy: () => d.ay,
-        pdf: { yatay: false, altSol: "Akaryakıt Hesap Ekstresi", firmaBaslik: ISTASYON_BASLIK, firmalar: istasyonlar, uret: (c) => petrolPdf(c, ciktiKayitlari(c), { istasyon: c.firmaSecim.length === 1 ? c.firmaSecim[0] : "" }) },
+        pdf: { yatay: false, altSol: "Akaryakıt Hesap Ekstresi", firmaBaslik: ISTASYON_BASLIK, firmalar: istasyonlar, borcGirisi: true,
+          uret: (c) => petrolPdf(c, ciktiKayitlari(c), { istasyon: c.firmaSecim.length === 1 ? c.firmaSecim[0] : "", manuelBorc: c.manuelBorc }) },
         xlsx: { firmaBaslik: ISTASYON_BASLIK, firmalar: istasyonlar, uret: (c) => petrolXlsx(c, ciktiKayitlari(c)) } }),
       h("div", { id: "yakit-liste" }));
     ara();

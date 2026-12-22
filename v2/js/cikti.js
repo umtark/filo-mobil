@@ -6,7 +6,7 @@ import { xlsxUret } from "./cikti_xlsx.js";
 import { marka } from "./marka.js";
 import { VARSAYILAN_MARKA } from "./marka_normal.js";
 import { baglam } from "./veri.js";
-import { ayAnahtari, bugun, isoTarih } from "./bicim.js";
+import { ayAnahtari, bugun, isoTarih, sayi } from "./bicim.js";
 import { sayiTr, tl, gg, ggSaat, donemCoz } from "./cikti_yardim.js";
 import { goruntuleyiciAc } from "./goruntuleyici.js";
 import { duz, baslik as mb, etiket as me } from "./metin.js";
@@ -57,15 +57,26 @@ function ayarYaz(a) {
   try { localStorage.setItem(AYAR_ANAHTARI, JSON.stringify(a)); } catch { /* depolama kapalı */ }
 }
 
-function ayarPaneli({ donem, baslik, onay, secenekler = [], firmalar = [], firmaBaslik = "Dışa aktarılacak firmalar", varsayilanAy = "", goster = false }, devam) {
+function ayarPaneli({ donem, baslik, onay, secenekler = [], firmalar = [], firmaBaslik = "Dışa aktarılacak firmalar", borcGirisi = false, varsayilanAy = "", goster = false }, devam) {
   const kayit = ayarOku();
   const durum = {
     tur: donem ? (varsayilanAy ? "ay" : kayit.donemTur || "tumu") : "tumu", ay: varsayilanAy || kayit.donemAy || ayAnahtari(bugun()),
     bas: kayit.donemBas ?? isoTarih(new Date(bugun().getFullYear(), bugun().getMonth(), 1)), bit: kayit.donemBit ?? isoTarih(bugun()),
     firma: kayit.firma ?? baglam.isletmeAdi ?? marka.ad, logo: ozelLogoVar() ? (kayit.logo || "sol") : "yok", boyut: kayit.boyut || "kucuk",
-    sec: Object.fromEntries(secenekler.map((s) => [s.k, s.v !== false])), firmaSec: new Set(),
+    sec: Object.fromEntries(secenekler.map((s) => [s.k, s.v !== false])), firmaSec: new Set(), manuel: false, borc: {},
   };
   const kap = h("div", { class: "form" });
+  // Faturadaki güncel borç: seçili her ofis için tutar yazılır; boş bırakılan ofis otomatik bakiyeyi kullanır (masaüstüyle aynı).
+  const borcKap = h("div", { class: "form" });
+  function borcCiz() {
+    const secili = firmalar.filter((f) => durum.firmaSec.has(f));
+    borcKap.replaceChildren(...(!durum.manuel ? [] : !secili.length ? [h("p", { class: "soluk" }, "Önce yukarıdan petrol ofisi seçin.")] : [
+      ...secili.map((f) => {
+        const g = h("input", { class: "girdi", type: "text", inputmode: "decimal", autocomplete: "off", "aria-label": `${f} güncel borç`, placeholder: "Örn: 1.425.169,01", value: durum.borc[f] || "", oninput: () => { durum.borc[f] = g.value; } });
+        return h("label", { class: "alan" }, h("span", {}, `${f} — güncel borç (TL)`), g);
+      }),
+      h("p", { class: "soluk" }, "Boş bırakılan ofis için otomatik hesaplanan bakiye kullanılır")]));
+  }
   const yerles = (...cocuklar) => kap.replaceChildren(...cocuklar.filter(Boolean));
   const firma = h("input", { class: "girdi", type: "text", maxlength: "80", value: durum.firma, "aria-label": "Firma adı", oninput: () => { durum.firma = firma.value; } });
   const ayGirdi = h("input", { class: "girdi", type: "month", value: durum.ay, "aria-label": "Ay", oninput: () => { if (ayGirdi.value) durum.ay = ayGirdi.value; } });
@@ -83,7 +94,9 @@ function ayarPaneli({ donem, baslik, onay, secenekler = [], firmalar = [], firma
       firmalar.length > 0 && h("div", { class: "alan" },       h("span", {}, firmaBaslik),
         h("p", { class: "soluk" }, "İşaretleyin; hiçbiri işaretli değilse tümü çıkar"),
               h("div", { class: "firma-liste", role: "group", "aria-label": firmaBaslik },
-          firmalar.map((f) => animOnay({ etiket: f, isaretli: durum.firmaSec.has(f), degisti: (a) => { if (a) durum.firmaSec.add(f); else durum.firmaSec.delete(f); } })))),
+          firmalar.map((f) => animOnay({ etiket: f, isaretli: durum.firmaSec.has(f), degisti: (a) => { if (a) durum.firmaSec.add(f); else durum.firmaSec.delete(f); borcCiz(); } })))),
+      borcGirisi && firmalar.length > 0 && h("div", { class: "alan" },
+        animOnay({ etiket: "Güncel borcu manuel gir (faturadaki tutar)", isaretli: durum.manuel, degisti: (a) => { durum.manuel = a; borcCiz(); } }), borcKap),
       ...secenekler.map((s) => animOnay({ etiket: s.ad, isaretli: durum.sec[s.k], degisti: (a) => { durum.sec[s.k] = a; } })),
       ozelLogoVar() && h("div", { class: "alan" }, h("span", {}, "Logo"), segment([["yok", "Yok"], ["sol", "Sol"], ["sag", "Sağ"]], durum.logo, (k) => { durum.logo = k; ciz(); })),
       ozelLogoVar() && durum.logo !== "yok" && h("div", { class: "alan" }, h("span", {}, me("export_logo_size")), segment([["kucuk", "Küçük"], ["orta", "Orta"], ["buyuk", "Büyük"]], durum.boyut, (k) => { durum.boyut = k; ciz(); })),
@@ -94,9 +107,16 @@ function ayarPaneli({ donem, baslik, onay, secenekler = [], firmalar = [], firma
     let donemSecimi;
     try { donemSecimi = donemCoz({ tur: durum.tur, ay: durum.ay, bas: durum.bas, bit: durum.bit }); } catch (e) { toast(e.message, "hata"); return; }
     ayarYaz({ donemTur: durum.tur, donemAy: durum.ay, donemBas: durum.bas, donemBit: durum.bit, firma: durum.firma.trim(), logo: ozelLogoVar() ? durum.logo : kayit.logo, boyut: durum.boyut });
+    const secilenFirmalar = firmalar.filter((f) => durum.firmaSec.has(f));
+    const manuelBorc = {};
+    if (borcGirisi && durum.manuel) {
+      if (!secilenFirmalar.length) { toast("Güncel borcu girmek için petrol ofisi seçin", "hata"); return; }
+      for (const f of secilenFirmalar) { const v = sayi(durum.borc[f]); if (v > 0) manuelBorc[f] = v; }
+    }
     panel.kapat();
-    devam({ donem: donemSecimi, firma: durum.firma.trim(), logoKonum: durum.logo, logoBoyut: durum.boyut, sec: { ...durum.sec }, firmaSecim: firmalar.filter((f) => durum.firmaSec.has(f)) }, mod);
+    devam({ donem: donemSecimi, firma: durum.firma.trim(), logoKonum: durum.logo, logoBoyut: durum.boyut, sec: { ...durum.sec }, firmaSecim: secilenFirmalar, manuelBorc }, mod);
   }
+  borcCiz();
   ciz();
   const panel = panelAc(baslik, kap);
 }
@@ -159,7 +179,7 @@ export function ciktiDugmeleri({ dosya, donem = false, varsayilanAy = null, pdf 
     if (tanim.firmalar) {
       try { firmalar = await tanim.firmalar(); } catch (e) { return toast((e && e.message) || "Firma listesi okunamadı", "hata"); }
     }
-    ayarPaneli({ donem, baslik: tur === "pdf" ? mb("export_options_pdf") : "Excel ayarları", onay: tur === "pdf" ? "PDF indir" : "Excel indir", goster: tur === "pdf", secenekler: tanim.secenekler, firmalar, firmaBaslik: tanim.firmaBaslik, varsayilanAy: varsayilanAy ? varsayilanAy() : "" }, calis);
+    ayarPaneli({ donem, baslik: tur === "pdf" ? mb("export_options_pdf") : "Excel ayarları", onay: tur === "pdf" ? "PDF indir" : "Excel indir", goster: tur === "pdf", secenekler: tanim.secenekler, firmalar, firmaBaslik: tanim.firmaBaslik, borcGirisi: Boolean(tanim.borcGirisi), varsayilanAy: varsayilanAy ? varsayilanAy() : "" }, calis);
   }
   const dugme = (tur, ad, tanim) => {
     const d = h("button", { class: "dugme ikincil kucuk", type: "button" }, ikon("indir", 16), h("span", {}, ad));

@@ -350,10 +350,14 @@ function petrolHazirla(ctx, kayitlar, istasyon) {
   });
 }
 
-export function petrolPdf(ctx, kayitlar, { istasyon = "" } = {}) {
+export function petrolPdf(ctx, kayitlar, { istasyon = "", manuelBorc = {} } = {}) {
   const b = ctx.belge, istasyonlar = petrolHazirla(ctx, kayitlar, istasyon);
+  // Faturadaki güncel borç girildiyse otomatik bakiyenin yerine geçer (masaüstüyle aynı etiket: "<dönem> Son Borç Bakiyesi")
+  const manuelEtiket = ctx.donem.sinirli ? `${ctx.donem.etiket} Son Borç Bakiyesi` : "Son Borç Bakiyesi";
   istasyonlar.forEach((s, idx) => {
     if (idx) b.yeniSayfa();
+    const manuel = manuelBorc[s.ad];
+    const bakiye = manuel > 0 ? manuel : s.bakiye;
     ctx.ust(istasyonlar.length > 1 || istasyon ? `${s.ad.toLocaleUpperCase("tr")} Hesap Ekstresi` : "Akaryakıt Hesap Ekstresi", { donem: false, firma: false });
     b.paragraf(`${gg(s.ilk)} - ${gg(s.son)}`, { boyut: 10, renk: "#64748b", sonrasi: 6 });
     const litreli = s.borclar.some((r) => r.litre > 0);
@@ -388,7 +392,7 @@ export function petrolPdf(ctx, kayitlar, { istasyon = "" } = {}) {
     const kirmizi = (m, hiza) => ({ m, arka: "#ef4444", renk: "#ffffff", kalin: true, boyut: 11, hiza, kenarRenk: "#ef4444" });
     b.tablo({
       baslikYok: true, genislikMm: 182, hizala: "sol", grid: "#ef4444", sutunlar: [{ b: "", g: 143 }, { b: "", g: 45 }],
-      satirlar: [[kirmizi(istasyonlar.length > 1 ? `${s.ad.toLocaleUpperCase("tr")} GÜNCEL BORÇ BAKİYESİ:` : "SON GÜNCEL BORÇ BAKİYESİ:", "sag"), kirmizi(tl(s.bakiye), "orta")]],
+      satirlar: [[kirmizi(manuel > 0 ? `${istasyonlar.length > 1 ? `${s.ad.toLocaleUpperCase("tr")} ` : ""}${manuelEtiket.toLocaleUpperCase("tr")}:` : istasyonlar.length > 1 ? `${s.ad.toLocaleUpperCase("tr")} GÜNCEL BORÇ BAKİYESİ:` : "SON GÜNCEL BORÇ BAKİYESİ:", "sag"), kirmizi(tl(bakiye), "orta")]],
     });
   });
 }
