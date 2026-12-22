@@ -552,7 +552,7 @@ body:has(.arka:not(.kapaniyor)) #icerik { transform: scale(.96); filter: brightn
 
 /* ── Kayıt ekleme / düzenleme ── */
 .sayfa > div:not(.sayfa-ic) > .dugme.genis { margin-bottom: 10px; }
-.sayfa-ic > .cikti-dugmeleri, .sayfa-ic > .cikti-grup { margin: 0; }
+.sayfa-ic > .cikti-dugmeleri, .sayfa-ic > .cikti-grup, .kart > .cikti-grup { margin: 0; }
 .dugme.kucuk { min-height: 44px; padding: 0 14px; font-size: 13px; gap: 6px; margin: 4px 0 8px; }
 .kart-baslik { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .kart-baslik h3 { margin: 0; }

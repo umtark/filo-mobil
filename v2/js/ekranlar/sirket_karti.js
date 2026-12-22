@@ -197,10 +197,11 @@ export async function ciz() {
       h("details", { class: "sk-detay" }, h("summary", {}, "Tarih aralığı: ", tarihOzetYazi),
         h("div", { class: "alan" },
           h("div", { class: "iki-sutun sk-tarih" }, tarihGirdisi("bas", "Başlangıç tarihi"), tarihGirdisi("bit", "Bitiş tarihi")),
-          h("div", { class: "sk-tarih-ust" }, h("button", { class: "dugme ikincil kucuk", type: "button", onclick: tumKayitlar }, "Tüm kayıtlar"))))),
+          h("div", { class: "sk-tarih-ust" }, h("button", { class: "dugme ikincil kucuk", type: "button", onclick: tumKayitlar }, "Tüm kayıtlar")))),
+      // PDF, o an süzülmüş (tarih aralığı, tür, arama) satırları basar; bu yüzden süzgeçlerin hemen altında durur
+      h("div", { class: "cikti-grup" },
+        ciktiDugmeleri({ dosya: `sirket_karti_${k.isim.replace(/[^\p{L}\p{N}]+/gu, "_")}`, pdf: { yatay: true, altSol: "Şirket Kartı Hesap Ekstresi", uret: (c) => sirketKartiPdf(c, k, islemSuz(tumSatirlar, durum), tarihOzeti()) } }))),
     sonucKap,
-    h("div", { class: "cikti-grup" },
-      ciktiDugmeleri({ dosya: `sirket_karti_${k.isim.replace(/[^\p{L}\p{N}]+/gu, "_")}`, pdf: { yatay: true, altSol: "Şirket Kartı Hesap Ekstresi", uret: (c) => sirketKartiPdf(c, k, islemSuz(tumSatirlar, durum), tarihOzeti()) } })),
     aylik.length > 0 && h("details", { class: "kart sk-detay sk-grafik" }, h("summary", {}, "Aylık harcama grafiği"),
       trendGrafigi(aylik, null, { gelir: "Ödeme", gider: "Harcama", net: "Kalan borç", baslik: "Aylık harcama ve ödeme" }))));
 }
