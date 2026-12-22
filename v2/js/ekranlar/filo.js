@@ -49,6 +49,7 @@ async function aracEkrani() {
   firmaSecimi.addEventListener("change", () => { d.firma = firmaSecimi.value; guncelle(); });
 
   const sorunlu = (a) => a.belgeler.some((b) => b.seviye !== "iyi");
+  const muayeneGunu = (a) => { const b = a.belgeler.find((x) => x.kod === "muayene" && x.seviye !== "iyi"); return b ? b.gun : null; };
   const sonuc = h("div");
   const cipAlani = h("div");
   const siraAlani = h("div");
@@ -56,10 +57,12 @@ async function aracEkrani() {
   function guncelle() {
     const secili = d.firma === mb("belirtilmemis") ? "" : d.firma.toLocaleLowerCase("tr");
     const liste = d.firma ? tumListe.filter((a) => firmaAnahtari(a) === secili) : tumListe;
-    cipAlani.replaceChildren(cipler([["hepsi", mb("flt_tip_tumu"), liste.length], ["sorunlu", "Süresi yaklaşan", liste.filter(sorunlu).length]], d.filtre, (k) => { d.filtre = k; guncelle(); }));
+    cipAlani.replaceChildren(cipler([["hepsi", mb("flt_tip_tumu"), liste.length], ["sorunlu", "Süresi yaklaşan", liste.filter(sorunlu).length], ["muayene", "Muayene", liste.filter((a) => muayeneGunu(a) !== null).length]], d.filtre, (k) => { d.filtre = k; guncelle(); }));
     siraAlani.replaceChildren(cipler([["plaka", "Plaka"], ["yeni", "Yeni eklenen"]], d.sira, (k) => { d.sira = k; guncelle(); }));
-    const g = liste.filter((a) => (d.filtre === "hepsi" || sorunlu(a)) && (!d.arama || eslesir(`${a.plaka} ${a.firma} ${a.sofor} ${a.marka} ${a.model} ${a.kurum || ""}`, d.arama)));
-    if (d.sira === "yeni") g.sort((a, b) => (eklenme.get(b.id) || 0) - (eklenme.get(a.id) || 0) || sirala(a.plaka, b.plaka));
+    const filtre = d.filtre === "muayene" ? (a) => muayeneGunu(a) !== null : d.filtre === "sorunlu" ? sorunlu : () => true;
+    const g = liste.filter((a) => filtre(a) && (!d.arama || eslesir(`${a.plaka} ${a.firma} ${a.sofor} ${a.marka} ${a.model} ${a.kurum || ""}`, d.arama)));
+    if (d.filtre === "muayene") g.sort((a, b) => muayeneGunu(a) - muayeneGunu(b) || sirala(a.plaka, b.plaka));   // muayenesi en yakın (ya da geçmiş) araç en üstte
+    else if (d.sira === "yeni") g.sort((a, b) => (eklenme.get(b.id) || 0) - (eklenme.get(a.id) || 0) || sirala(a.plaka, b.plaka));
     sonuc.replaceChildren(g.length ? sayfalamali(g, aracSatiri) : bosDurum("Araç bulunamadı."));
   }
   guncelle();
@@ -104,11 +107,12 @@ async function kayitEkrani(tur) {
   return h("div", { class: "sayfa-ic" }, yeni, aramaKutusu(d.arama, (v) => { d.arama = v; guncelle(); }, "Plaka ya da açıklama ara"), ozet, sonuc);
 }
 
-function aracSatiri(a) {
-  const b = a.belgeler.slice().sort((x, y) => x.gun - y.gun)[0];
+export function aracSatiri(a) {
+  // Süresi yaklaşan ya da geçen tüm belgeler (muayene, sigorta, bakım...) satırda görünür; en acil önce.
+  const uyarilar = a.belgeler.filter((b) => b.seviye !== "iyi");
   return satir({
     baslik: a.plaka, alt: [a.firma, `${a.marka} ${a.model}`.trim()].filter(Boolean).join(" · "),
-    sag: b && b.seviye !== "iyi" ? b.ad : "", sagAlt: b && b.seviye !== "iyi" ? kalanYaz(b.gun) : "", ton: b ? belgeTonu(b.seviye) : "",
+    ek: uyarilar.length ? h("span", { class: "belge-rozetler" }, uyarilar.map((b) => h("span", { class: `belge-rozet ${belgeTonu(b.seviye)}` }, `${b.ad} · ${kalanYaz(b.gun)}`))) : null,
     onclick: () => aracAc(a.id, a.plaka), kayit: `araclar/${a.id}`,
   });
 }

@@ -201,6 +201,11 @@ body.geri-yukle *, body.geri-yukle *::before, body.geri-yukle *::after { animati
 .satir-sag .satir-alt { color: var(--soluk); }
 .satir-sag .satir-alt.kirmizi { color: var(--kirmizi); font-weight: 600; }
 .satir-sag .satir-alt.yesil { color: var(--yesil); font-weight: 600; }
+/* Araç satırındaki belge etiketleri: süresi yaklaşan/geçen her belge (muayene, sigorta, bakım) ayrı etiket */
+.belge-rozetler { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.belge-rozet { padding: 1px 9px; border-radius: 999px; background: var(--yuzey2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.belge-rozet.kirmizi { color: var(--kirmizi); }
+.belge-rozet.kehribar { color: var(--kehribar); }
 /* Esnaf Defteri özet kartları: masaüstündeki gibi sol kenarda durum rengi */
 .esn-kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .esn-kpi-grid > :last-child { grid-column: 1 / -1; }

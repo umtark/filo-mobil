@@ -229,10 +229,10 @@ export function kartBasligi(ad, meta = null) {
   return h("header", { class: "kart-ust" }, h("h3", {}, ad), meta && (meta instanceof Node ? meta : h("span", { class: "kart-meta" }, meta)));
 }
 
-// kayit: "tablo/kimlik" (isteğe bağlı); bildirimden gelinince satır bulunup yanıp sönmesi için (kayitiVurgula).
-export function satir({ baslik, alt, sag, sagAlt, ton = "", onclick, kayit }) {
+// kayit: "tablo/kimlik" (isteğe bağlı); bildirimden gelinince satır bulunup yanıp sönmesi için (kayitiVurgula). ek: başlığın altına konan öğe (ör. belge etiketleri).
+export function satir({ baslik, alt, sag, sagAlt, ton = "", onclick, kayit, ek }) {
   const govde = [
-    h("span", { class: "satir-metin" }, h("span", { class: "satir-baslik" }, baslik), alt && h("span", { class: "satir-alt" }, alt)),
+    h("span", { class: "satir-metin" }, h("span", { class: "satir-baslik" }, baslik), alt && h("span", { class: "satir-alt" }, alt), ek),
     (sag || sagAlt) && h("span", { class: "satir-sag " + ton }, sag && h("span", { class: "satir-tutar" }, sag), sagAlt && h("span", { class: "satir-alt" }, sagAlt)),
     onclick && h("span", { class: "satir-ok" }, ikon("sag", 18)),
   ];
