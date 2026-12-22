@@ -139,7 +139,7 @@ export async function detayYenile({ kok = false } = {}) {
   if (kok) kokYenileyici();
   await detayCiz(true);
 }
-let flipKaynak = null, flipKapanis = null;   // açılışta büyüyülen kart ve kapanış animasyonu
+let flipKaynak = null, flipKapanis = null, kapanisZamani = null;   // açılışta büyüyülen kart, kapanış animasyonu ve kapanış zamanlayıcısı
 async function detayCiz(koru = false) {
   const kap = document.getElementById("detay");
   if (!kap) return;
