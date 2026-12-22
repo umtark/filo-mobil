@@ -524,7 +524,7 @@ function acilisKaydi() {
 
 // Bildirime dokununca (zil listesi ya da sistem bildirimi): ilgili modül açılır, bildirim bir kayda aitse (tablo/kimlik) o kaydın detayı da açılır;
 // kayıt silinmişse modül ekranında kalınır.
-const KAYIT_ACICI = { okul_ogrenciler: okul.kayitAc, araclar: filo.aracKayitAc, ic_hizmetler: filo.seferKayitAc, faturalar: muhasebe.faturaKayitAc, esnaflar: muhasebe.esnafKayitAc, sirket_karti: async (id) => { if (await sirketKarti.kayitAc(id)) await sekmeyeGit("sirket_karti"); }, sirket_evraklari: evrak.kayitAc };
+const KAYIT_ACICI = { okul_ogrenciler: okul.kayitAc, araclar: filo.aracKayitAc, ic_hizmetler: filo.seferKayitAc, faturalar: muhasebe.faturaKayitAc, esnaflar: muhasebe.esnafKayitAc, sirket_karti: async (id) => { if (await sirketKarti.kayitAc(id)) await sekmeyeGit("sirket_karti"); }, yemek_puantaj: async (id) => { if (await yemek.kayitAc(id)) await sekmeyeGit("sirket_karti", "yemek"); }, sirket_evraklari: evrak.kayitAc };
 async function kayitAc(hedef) {
   const [tablo, kimlik] = String(hedef || "").split("/");
   const ac = KAYIT_ACICI[tablo];
@@ -539,11 +539,13 @@ async function mesajdanHedefler(modul, mesaj) {
 }
 // Modül açılır, ilgili kayıt listede bulunup yeşilce yanıp söner; listede görünmüyorsa (süzgeç, başka ay, arşiv) kaydın detayı açılır.
 // Güncelleme bildirimlerinde kayıt az önce değişmiştir: önbellekteki eski hâliyle aranmasın diye tablo önce tazelenir.
-const KAYIT_ALTI = { okul_ogrenciler: okul.kayitAlti };
+const KAYIT_ALTI = { okul_ogrenciler: okul.kayitAlti, yemek_puantaj: async (id) => { await yemek.kayitAc(id); return "yemek"; } };   // yemek: ilgili yer seçilir, sekme Yemek Puantajı açılır
 async function bildirimdenGit(id, kayit = "", mesaj = "") {
   if (!(kabukAcik && id && gorunenSekmeler.some((s) => s.id === id))) return;
   const tablo = MODUL_TABLO[id];
   if (tablo) veri.tabloTazele(tablo);
+  const kayitTablosu = String(kayit || "").split("/")[0];
+  if (kayitTablosu && kayitTablosu !== tablo) veri.tabloTazele(kayitTablosu);   // kayıt başka tabloda olabilir (yemek_puantaj, Şirket Kartı modülünde)
   const hedefler = kayit ? [kayit] : await mesajdanHedefler(id, mesaj);
   const [hTablo, hKimlik] = String(hedefler[0] || "").split("/");
   const alt = hKimlik && KAYIT_ALTI[hTablo] ? await KAYIT_ALTI[hTablo](hKimlik).catch(() => undefined) : undefined;

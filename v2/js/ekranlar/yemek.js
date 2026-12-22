@@ -14,6 +14,13 @@ export const durum = { secili: "", bas: "", bit: "", otoYer: "", otoTarih: "", k
 // Sekme yeniden açıldı: dönem bir sonraki çizimde yerin son ödemesine göre yeniden belirlenir.
 export const sekmeAcildi = () => { durum.otoYer = ""; };
 
+// Bildirimden: yer seçilir (kayıt silinmişse false); çağıran Yemek Puantajı sekmesine geçer.
+export async function kayitAc(id) {
+  if (!(await veri.yemekYerleri().catch(() => [])).some((k) => k.id === id)) return false;
+  durum.secili = id;
+  return true;
+}
+
 const yenile = () => detayYenile({ kok: true });
 const TABLO = "yemek_puantaj";
 const gg = (iso) => (iso ? iso.split("-").reverse().join(".") : "");
