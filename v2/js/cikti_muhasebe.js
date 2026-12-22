@@ -324,6 +324,14 @@ export function esnaflarXlsx(ctx, esnaflar) {
 // ════════════════════════════ AKARYAKIT (PETROL HESAP EKSTRESİ) ════════════════════════════
 const istasyonAdi = (r) => (r.istasyon || "").trim() || "Belirtilmemiş";
 
+// Çıktı ayar panelindeki petrol ofisi seçimi: kayıtlardaki benzersiz istasyon adları; hiçbiri seçilmezse tümü çıkar.
+export const istasyonSecenekleri = (kayitlar) => [...new Set(kayitlar.map(istasyonAdi))].sort(sirala);
+export function istasyonSuz(kayitlar, secim) {
+  if (!secim || !secim.length) return kayitlar;
+  const secili = new Set(secim);
+  return kayitlar.filter((r) => secili.has(istasyonAdi(r)));
+}
+
 function petrolHazirla(ctx, kayitlar, istasyon) {
   const tum = kayitlar.filter((r) => !istasyon || istasyonAdi(r) === istasyon);
   const bitis = bitisTarihi(ctx.donem);

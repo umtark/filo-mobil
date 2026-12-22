@@ -160,10 +160,7 @@ async function detayCiz(koru = false) {
   }
   clearTimeout(kapanisZamani);
   if (flipKapanis) { flipKapanis.cancel(); flipKapanis = null; kap.classList.remove("flip"); kap.style.transformOrigin = ""; }
-  if (ilkAcilis) { flipKaynak = flipKaynagi(); if (flipKaynak) flipAc(kap, flipKaynak); }
-  kap.classList.remove("kapaniyor");
-  const ilkAcilis = kap.hidden
-  clearTimeout(kapanisZamani);
+  const ilkAcilis = kap.hidden;
   kap.classList.remove("kapaniyor");
   const { baslik, kur } = yigin[yigin.length - 1];
   const eskiKaydirma = koru && kap.querySelector(".detay-icerik") ? kap.querySelector(".detay-icerik").scrollTop : 0;
@@ -171,6 +168,7 @@ async function detayCiz(koru = false) {
   kap.replaceChildren(h("header", { class: "ust" }, h("button", { class: "ikon-dugme", "aria-label": "Geri", onclick: geri }, ikon("geri")), h("h1", {}, baslik)), icerik);
   kap.hidden = false;
   document.body.classList.add("detay-acik");
+  if (ilkAcilis) { flipKaynak = flipKaynagi(); if (flipKaynak) flipAc(kap, flipKaynak); }
   const sira = yigin.length;
   try {
     const dugum = await kur();

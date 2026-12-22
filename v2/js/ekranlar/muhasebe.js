@@ -7,7 +7,7 @@ import * as duz from "../duzenle.js";
 import { iceAktarDugmesi } from "../ice_aktar.js";
 import { edmDugmeleri } from "../edm.js";
 import { ciktiDugmeleri } from "../cikti.js";
-import { faturaPdf, faturaXlsx, esnafPdf, esnafXlsx, esnaflarPdf, esnaflarXlsx, petrolPdf, petrolXlsx } from "../cikti_muhasebe.js";
+import { faturaPdf, faturaXlsx, esnafPdf, esnafXlsx, esnaflarPdf, esnaflarXlsx, petrolPdf, petrolXlsx, istasyonSecenekleri, istasyonSuz } from "../cikti_muhasebe.js";
 import { baslik as mb, etiket as me, duz as md } from "../metin.js";
 import { para, paraKesin, sayiYaz, tarihYaz, tarihKisa, ayAdi, ayAnahtari, bugun, eslesir, sirala, isoTarih } from "../bicim.js";
 
@@ -257,6 +257,9 @@ async function akaryakitEkrani() {
   if (!sirali.includes(d.ay)) d.ay = sirali.includes(bu) ? bu : sirali[0];
 
   const kap = h("div", { class: "sayfa-ic" });
+  const ISTASYON_BASLIK = "Çıktısı alınacak petrol ofisleri";
+  const istasyonlar = async () => istasyonSecenekleri(liste);
+  const ciktiKayitlari = (c) => istasyonSuz(liste.filter((r) => !d.arama || eslesir(`${r.plaka} ${r.istasyon}`, d.arama)), c.firmaSecim);
   function guncelle() {
     const ay = (aylar.get(d.ay) || []);
     const alim = ay.filter((r) => !r.odeme);
@@ -268,8 +271,8 @@ async function akaryakitEkrani() {
       kart(h("p", { class: "kart-etiket" }, me("petrol_toplam_borc")), h("p", { class: "buyuk-sayi" }, para(tutar)), h("p", { class: "soluk" }, `${alim.length} alım${litre ? ` · ${sayiYaz(litre)} lt` : ""}`)),
       aramaKutusu(d.arama, (v) => { d.arama = v; ara(); }, mb("ara_istasyon")),
       ciktiDugmeleri({ dosya: "akaryakit_ekstre", donem: true, varsayilanAy: () => d.ay,
-        pdf: { yatay: false, altSol: "Akaryakıt Hesap Ekstresi", uret: (c) => petrolPdf(c, liste.filter((r) => !d.arama || eslesir(`${r.plaka} ${r.istasyon}`, d.arama))) },
-        xlsx: { uret: (c) => petrolXlsx(c, liste.filter((r) => !d.arama || eslesir(`${r.plaka} ${r.istasyon}`, d.arama))) } }),
+        pdf: { yatay: false, altSol: "Akaryakıt Hesap Ekstresi", firmaBaslik: ISTASYON_BASLIK, firmalar: istasyonlar, uret: (c) => petrolPdf(c, ciktiKayitlari(c), { istasyon: c.firmaSecim.length === 1 ? c.firmaSecim[0] : "" }) },
+        xlsx: { firmaBaslik: ISTASYON_BASLIK, firmalar: istasyonlar, uret: (c) => petrolXlsx(c, ciktiKayitlari(c)) } }),
       h("div", { id: "yakit-liste" }));
     ara();
   }

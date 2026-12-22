@@ -57,7 +57,7 @@ function ayarYaz(a) {
   try { localStorage.setItem(AYAR_ANAHTARI, JSON.stringify(a)); } catch { /* depolama kapalı */ }
 }
 
-function ayarPaneli({ donem, baslik, onay, secenekler = [], firmalar = [], varsayilanAy = "", goster = false }, devam) {
+function ayarPaneli({ donem, baslik, onay, secenekler = [], firmalar = [], firmaBaslik = "Dışa aktarılacak firmalar", varsayilanAy = "", goster = false }, devam) {
   const kayit = ayarOku();
   const durum = {
     tur: donem ? (varsayilanAy ? "ay" : kayit.donemTur || "tumu") : "tumu", ay: varsayilanAy || kayit.donemAy || ayAnahtari(bugun()),
@@ -80,9 +80,9 @@ function ayarPaneli({ donem, baslik, onay, secenekler = [], firmalar = [], varsa
         durum.tur === "ay" && ayGirdi,
         durum.tur === "aralik" && h("div", { class: "iki-sutun" }, tarihGirdisi("bas", "Başlangıç"), tarihGirdisi("bit", "Bitiş"))),
       h("label", { class: "alan" }, h("span", {}, "Firma adı"), firma),
-      firmalar.length > 0 && h("div", { class: "alan" }, h("span", {}, "Dışa aktarılacak firmalar"),
+      firmalar.length > 0 && h("div", { class: "alan" },       h("span", {}, firmaBaslik),
         h("p", { class: "soluk" }, "İşaretleyin; hiçbiri işaretli değilse tümü çıkar"),
-        h("div", { class: "firma-liste", role: "group", "aria-label": "Dışa aktarılacak firmalar" },
+              h("div", { class: "firma-liste", role: "group", "aria-label": firmaBaslik },
           firmalar.map((f) => animOnay({ etiket: f, isaretli: durum.firmaSec.has(f), degisti: (a) => { if (a) durum.firmaSec.add(f); else durum.firmaSec.delete(f); } })))),
       ...secenekler.map((s) => animOnay({ etiket: s.ad, isaretli: durum.sec[s.k], degisti: (a) => { durum.sec[s.k] = a; } })),
       ozelLogoVar() && h("div", { class: "alan" }, h("span", {}, "Logo"), segment([["yok", "Yok"], ["sol", "Sol"], ["sag", "Sağ"]], durum.logo, (k) => { durum.logo = k; ciz(); })),
@@ -159,7 +159,7 @@ export function ciktiDugmeleri({ dosya, donem = false, varsayilanAy = null, pdf 
     if (tanim.firmalar) {
       try { firmalar = await tanim.firmalar(); } catch (e) { return toast((e && e.message) || "Firma listesi okunamadı", "hata"); }
     }
-    ayarPaneli({ donem, baslik: tur === "pdf" ? mb("export_options_pdf") : "Excel ayarları", onay: tur === "pdf" ? "PDF indir" : "Excel indir", goster: tur === "pdf", secenekler: tanim.secenekler, firmalar, varsayilanAy: varsayilanAy ? varsayilanAy() : "" }, calis);
+    ayarPaneli({ donem, baslik: tur === "pdf" ? mb("export_options_pdf") : "Excel ayarları", onay: tur === "pdf" ? "PDF indir" : "Excel indir", goster: tur === "pdf", secenekler: tanim.secenekler, firmalar, firmaBaslik: tanim.firmaBaslik, varsayilanAy: varsayilanAy ? varsayilanAy() : "" }, calis);
   }
   const dugme = (tur, ad, tanim) => {
     const d = h("button", { class: "dugme ikincil kucuk", type: "button" }, ikon("indir", 16), h("span", {}, ad));

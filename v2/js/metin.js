@@ -88,7 +88,7 @@ const METIN = {
   "okul_srv_col_sigorta": "Sigorta Bitiş",
   "okul_srv_col_muayene": "Muayene Bitiş",
   "okul_srv_col_koltuk": "Koltuk",
-  "pdf_aktar": "📄 PDF Aktar",
+  "pdf_aktar": "📄 PDF Çıktısı",
   "tah_excel_btn": "Excel Aktar",
   "tah_pdf_detay_btn": "Detaylı PDF",
   "tah_ic_kayip": "İndirim Analizi",
