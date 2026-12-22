@@ -226,7 +226,7 @@ export async function ciz() {
     h("button", { class: "dugme odeme", type: "button", onclick: () => odemeFormu(yer, null, { tutar: donem().tutar || "", kapsam: durum.bit || isoTarih(bugun()) }) }, "Ödeme yap"));
 
   const ozetKarti = h("section", { class: `kart esn-kpi sk-ozet ${kalanTonu(t.kalan)}` },
-    h("p", { class: "kart-etiket" }, `Güncel kalan borç · ${t.kalan > 0.005 ? "Borcumuz var" : t.kalan < -0.005 ? "Fazla ödeme" : "Hesap kapalı"}`),
+    h("p", { class: "kart-etiket" }, t.kalan < -0.005 ? "Güncel kalan borç · Fazla ödeme" : "Güncel kalan borç"),
     h("p", { class: "buyuk-sayi" }, paraKesin(Math.abs(t.kalan))),
     h("div", { class: "sk-toplam" },
       h("div", {}, h("p", { class: "kart-etiket" }, "Toplam yemek"), h("p", { class: "sk-toplam-tutar kirmizi" }, para(Math.round(t.tutar)))),

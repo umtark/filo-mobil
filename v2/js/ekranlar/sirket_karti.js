@@ -197,7 +197,7 @@ export async function ciz() {
   return h("div", { class: "sayfa" }, h("div", { class: "form" }, ...ust, duzen,
     // Tek özet kartı: kalan borç büyük, toplamlar altında küçük; işlemler hemen arkasından başlar
     h("section", { class: `kart esn-kpi sk-ozet ${kalanTonu(k.bakiye)}` },
-      h("p", { class: "kart-etiket" }, `Güncel kalan borç · ${k.bakiye > 0.005 ? "Borcumuz var" : k.bakiye < -0.005 ? "Fazla ödeme" : "Hesap kapalı"}`),
+      h("p", { class: "kart-etiket" }, k.bakiye < -0.005 ? "Güncel kalan borç · Fazla ödeme" : "Güncel kalan borç"),
       h("p", { class: "buyuk-sayi" }, paraKesin(Math.abs(k.bakiye))),
       h("div", { class: "sk-toplam" },
         h("div", {}, h("p", { class: "kart-etiket" }, "Toplam harcama"), h("p", { class: "sk-toplam-tutar kirmizi" }, para(Math.round(k.borc)))),
