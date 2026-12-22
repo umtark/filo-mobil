@@ -148,7 +148,7 @@ async function detayCiz(koru = false) {
     const bitir = () => {
       kapanisZamani = null; if (yigin.length) return;
       if (flipKapanis) { flipKapanis.cancel(); flipKapanis = null; }
-      kap.hidden = true; kap.replaceChildren(); kap.classList.remove("kapaniyor", "flip"); kap.style.transformOrigin = ""; flipKaynak = null;
+      kap.hidden = true; kap.replaceChildren(); kap.classList.remove("kapaniyor", "flip", "giris"); kap.style.transformOrigin = ""; flipKaynak = null;
     };
     // Kapanışta ekran açıldığı karta geri küçülür (kart yoksa sağa kayarak solar); hareket azaltma açıksa anında kapanır
     if (kap.hidden || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)) { bitir(); return; }
@@ -168,7 +168,10 @@ async function detayCiz(koru = false) {
   kap.replaceChildren(h("header", { class: "ust" }, h("button", { class: "ikon-dugme", "aria-label": "Geri", onclick: geri }, ikon("geri")), h("h1", {}, baslik)), icerik);
   kap.hidden = false;
   document.body.classList.add("detay-acik");
-  if (ilkAcilis) { flipKaynak = flipKaynagi(); if (flipKaynak) flipAc(kap, flipKaynak); }
+  if (ilkAcilis) {
+    flipKaynak = flipKaynagi();
+    if (!(flipKaynak && flipAc(kap, flipKaynak))) kap.classList.add("giris");
+  }
   const sira = yigin.length;
   try {
     const dugum = await kur();

@@ -47,7 +47,8 @@ button { cursor: pointer; }
   display: flex; flex-direction: column; height: 100dvh; width: 100%; max-width: 640px; margin: 0 auto;
   background: var(--zemin);
 }
-#detay { position: fixed; inset: 0; z-index: 20; animation: gir .24s cubic-bezier(.22, 1, .36, 1); }
+#detay { position: fixed; inset: 0; z-index: 20; }
+#detay.giris { animation: gir .24s cubic-bezier(.22, 1, .36, 1); }   /* yalnızca karttan büyüme (flip) çalışmadığında; varsayılan olsaydı flip bitince sınıf kalkınca yeniden başlar ve ekran göz kırpardı */
 #detay.kapaniyor { animation: cik .18s cubic-bezier(.22, 1, .36, 1) forwards; pointer-events: none; }
 body.detay-acik { overflow: hidden; }
 /* Durum geri yükleme: bellekten dönüşte ekran, panel ve liste animasyonsuz, anında yerine gelir */
@@ -364,7 +365,7 @@ body.geri-yukle *, body.geri-yukle *::before, body.geri-yukle *::after { animati
 }
 /* Hareket azaltma: konum/ölçek hareketleri kalkar, durum değişimi (renk, ilerleme, işaret) korunur. */
 @media (prefers-reduced-motion: reduce) {
-  .arka, .panel, #detay, #icerik > .sayfa { animation: none; }
+  .arka, .panel, #detay, #detay.giris, #icerik > .sayfa { animation: none; }
   .iskelet { animation: none; background: var(--yuzey); }
   .dugme, .menu-kutu, .cip, .satir, .ikon-dugme, .segment-dugme, .onay-dugme, .onay-kutu, .sekme .menu-resim { transition: none; transform: none !important; }
   #detay.kapaniyor { animation: none; }
