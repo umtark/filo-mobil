@@ -283,18 +283,29 @@ export async function ciz() {
         h("span", { class: "ipucu" }, "Yemekçinin faturadaki ya da söylediği tutarı yazın; bizim adet × fiyat toplamımızla karşılaştırılır.")),
       sonuc);
     sonucYaz();
-    gunListesi();
+    dokumListesi();
   }
 
+  // Döküm: dönemdeki günler ile ödemeler tek listede, yeniden eskiye (aynı günde ödeme günün üstünde: ödeme o günü kapatır). Günler seçili dönemle sınırlıdır; ödemelerin tümü görünür.
   const gunKap = h("div");
-  function gunListesi() {
-    const gunler = donem().gunler.slice().reverse();
-    gunKap.replaceChildren(gunler.length
-      ? sayfalamali(gunler, (g) => satir({
-        baslik: gunAdi(g.gun), alt: g.satirlar.map((s) => `${s.adet} ${s.ad}`).join(" · "), sag: paraKesin(g.tutar),
-        onclick: yaz ? () => gunPaneli(yer.id, g.gun) : undefined, kayit: `yemek_puantaj/${yer.id}`,
-      }), 15)
-      : bosDurum("Bu dönemde gün kaydı yok."));
+  function dokumListesi() {
+    const gunler = donem().gunler.map((g) => ({ tur: "gun", sira: g.gun, g }));
+    const odemeler = yer.odemeler.map((o) => ({ tur: "odeme", sira: o.tarih ? isoTarih(o.tarih) : "", o }));
+    const hepsi = [...gunler, ...odemeler].sort((a, b) => (a.sira !== b.sira ? (a.sira < b.sira ? 1 : -1) : (b.tur === "odeme") - (a.tur === "odeme")));
+    gunKap.replaceChildren(hepsi.length
+      ? sayfalamali(hepsi, (x) => {
+        if (x.tur === "gun") {
+          return satir({
+            baslik: gunAdi(x.g.gun), alt: x.g.satirlar.map((s) => `${s.adet} ${s.ad}`).join(" · "), sag: paraKesin(x.g.tutar),
+            onclick: yaz ? () => gunPaneli(yer.id, x.g.gun) : undefined, kayit: `yemek_puantaj/${yer.id}`,
+          });
+        }
+        return satir({
+          baslik: `Ödeme${x.o.aciklama ? ` · ${x.o.aciklama}` : ""}`, alt: [x.sira ? gg(x.sira) : "-", x.o.kapsam && x.o.kapsam !== x.sira ? `${gg(x.o.kapsam)} gününe kadar` : ""].filter(Boolean).join(" · "),
+          sag: `−${paraKesin(x.o.tutar)}`, ton: "yesil", onclick: yaz ? () => odemeFormu(yer, x.o.id) : undefined, kayit: `yemek_puantaj/${yer.id}`,
+        });
+      }, 15)
+      : bosDurum("Bu dönemde kayıt yok."));
   }
 
   const donemKarti = kart(h("h3", {}, "Dönem özeti"),
@@ -311,16 +322,7 @@ export async function ciz() {
   notuYaz();
   donemCiz();
 
-  const odemeKarti = kart(h("h3", {}, "Ödemeler"), yer.odemeler.length
-    ? h("div", { class: "liste" }, yer.odemeler.slice().reverse().map((o) => {
-      const odendi = o.tarih ? isoTarih(o.tarih) : "";
-      return satir({
-        baslik: o.aciklama || "Ödeme", alt: [odendi ? gg(odendi) : "-", o.kapsam && o.kapsam !== odendi ? `${gg(o.kapsam)} gününe kadar` : ""].filter(Boolean).join(" · "),
-        sag: paraKesin(o.tutar), ton: "yesil", onclick: yaz ? () => odemeFormu(yer, o.id) : undefined, kayit: `yemek_puantaj/${yer.id}`,
-      });
-    }))
-    : bosDurum("Henüz ödeme yok."));
-
-  return h("div", { class: "sayfa" }, h("div", { class: "form" }, baslik, secici, islem, ozetKarti, donemKarti,
-    h("h3", { class: "sk-baslik" }, "Günlük döküm"), kart(gunKap), odemeKarti, urunKarti));
+  // Sıra: kalan borç özeti, Döküm (günler + ödemeler), Ürünler ve fiyatlar, en altta Dönem özeti (tarih aralığı, çıktı ve sağlama)
+  return h("div", { class: "sayfa" }, h("div", { class: "form" }, baslik, secici, islem, ozetKarti,
+    h("h3", { class: "sk-baslik" }, "Döküm"), kart(gunKap), urunKarti, donemKarti));
 }
