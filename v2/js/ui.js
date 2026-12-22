@@ -1,7 +1,7 @@
 // Arayüz yapı taşları: DOM yardımcısı, simgeler, bildirim, alt panel, detay ekranı yığını ve ortak bileşenler.
 // Veri hiçbir yerde innerHTML ile yazılmaz; her metin textContent olarak eklenir.
 import { altPanelSurukle } from "./anim/surukle.js";
-import { flipKaynagi, flipAc, flipKapat } from "./anim/flip.js";
+import { flipKaynagi, flipAc, flipKapat, KAPANIS_MS } from "./anim/flip.js";
 
 export function h(etiket, ozellikler, ...cocuklar) {
   const el = document.createElement(etiket);
@@ -155,7 +155,7 @@ async function detayCiz(koru = false) {
     kap.classList.add("kapaniyor");
     clearTimeout(kapanisZamani);
     flipKapanis = flipKaynak ? flipKapat(kap, flipKaynak) || null : null;
-    kapanisZamani = setTimeout(bitir, flipKapanis ? 200 : 160);
+    kapanisZamani = setTimeout(bitir, flipKapanis ? KAPANIS_MS : 160);
     return;
   }
   clearTimeout(kapanisZamani);
