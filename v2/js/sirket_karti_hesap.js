@@ -18,6 +18,20 @@ export function islemSuz(satirlar, { tip = "hepsi", arama = "", bas = "", bit = 
 const TARIH = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/;
 const iki = (n) => String(n).padStart(2, "0");
 
+// Hesabın son kapandığı gün: "HESAP KAPATMA" açıklamalı son işlem ya da kalan borcun sıfıra indiği son işlem (hangisi daha yeniyse). Yoksa null.
+// Bakiye, listedeki "Kalan borç" ile aynı sırayla yürütülür (tarih sırası, aynı günde kayıt sırası). islemler: { tarih: Date | null, odeme, toplam, aciklama }
+export function sonHesapKapanisi(islemler) {
+  const sirali = islemler.map((i, idx) => ({ i, idx })).filter(({ i }) => i.tarih)
+    .sort((a, b) => a.i.tarih - b.i.tarih || a.idx - b.idx);
+  let bakiye = 0, son = null;
+  for (const { i } of sirali) {
+    bakiye += i.odeme ? -i.toplam : i.toplam;
+    const kapatma = aramaNorm(i.aciklama).includes("hesap kapat");
+    if ((kapatma || Math.abs(bakiye) < 0.005) && (!son || i.tarih > son)) son = i.tarih;
+  }
+  return son ? new Date(son) : null;
+}
+
 // Aylık harcama/ödeme serisi (ilk işlemin ayından sonuncuya, aradaki boş aylar dahil). Grafikteki gelir = ödeme, gider = harcama, net = ay sonu kalan borç.
 // islemler: tarihi Date olan { odeme, toplam } kayıtları (veri.sirketKartlari); tarihsiz kayıtlar atlanır.
 export function aylikHarcamaSerisi(islemler) {

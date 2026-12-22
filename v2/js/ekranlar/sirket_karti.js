@@ -4,16 +4,18 @@ import { h, ikon, kart, segment, aramaKutusu, bosDurum, gunGruplu, sayfalamali, 
 import * as veri from "../veri.js";
 import { yurumeBakiyeleri } from "../hesap.js";
 import { formAc, onayAc } from "../form.js";
-import { yapistirCoz, aylikHarcamaSerisi, islemSuz } from "../sirket_karti_hesap.js";
+import { yapistirCoz, aylikHarcamaSerisi, islemSuz, sonHesapKapanisi } from "../sirket_karti_hesap.js";
 import { trendGrafigi } from "../grafik.js";
 import { ciktiDugmeleri } from "../cikti.js";
 import { sirketKartiPdf } from "../cikti_muhasebe.js";
 import { ayEtiketi } from "../ozet.js";
-import { para, paraKesin, tarihYaz, sirala } from "../bicim.js";
+import { para, paraKesin, tarihYaz, sirala, isoTarih } from "../bicim.js";
 
-// Tarih aralığı her zaman açık; varsayılan içinde bulunulan yılın Ocak – Aralık ayları (boş bırakılırsa sınırsız).
-const YIL = new Date().getFullYear();
-export const durum = { secili: "", tip: "hepsi", arama: "", bas: `${YIL}-01-01`, bit: `${YIL}-12-31` };
+// Tarih aralığı kart seçilince (sekme her açıldığında) son hesap kapanışından itibaren otomatik gelir, bitiş sınırsızdır; kullanıcı istediği gibi değiştirebilir.
+// otoKart: otomatik aralığın uygulandığı kart (ekran yenilense de kullanıcının değişikliği ezilmez); otoTarih: uygulanan başlangıç (ISO).
+export const durum = { secili: "", tip: "hepsi", arama: "", bas: "", bit: "", otoKart: "", otoTarih: "" };
+// Sekme yeniden açıldı: aralık bir sonraki çizimde kartın son kapanışına göre yeniden belirlenir.
+export const sekmeAcildi = () => { durum.otoKart = ""; };
 
 const kalanTonu = (k) => (k > 0.005 ? "kirmizi" : k < -0.005 ? "yesil" : "kehribar");
 const yenile = () => detayYenile({ kok: true });
@@ -150,6 +152,12 @@ export async function ciz() {
   const bakiyeler = yurumeBakiyeleri(k.islemler);
   const tumSatirlar = k.islemler.map((i, sira) => ({ i, kalan: bakiyeler.get(i), sira }))
     .sort((a, b) => (b.i.tarih ? b.i.tarih.getTime() : 0) - (a.i.tarih ? a.i.tarih.getTime() : 0) || b.sira - a.sira);
+  if (durum.otoKart !== k.id) {
+    const kapanis = sonHesapKapanisi(k.islemler);
+    durum.bas = durum.otoTarih = kapanis ? isoTarih(kapanis) : "";
+    durum.bit = "";
+    durum.otoKart = k.id;
+  }
 
   // Arama yazılırken ekran baştan çizilmez (odak kaybolmasın): yalnızca sonuç alanı yenilenir.
   const sonucKap = h("div", { class: "form" });
@@ -166,9 +174,12 @@ export async function ciz() {
   };
   const tarihKutulari = [];
   const gg = (s) => (s ? s.split("-").reverse().join(".") : "");
-  const tarihOzeti = () => (durum.bas || durum.bit ? `${gg(durum.bas) || "…"} – ${gg(durum.bit) || "…"}` : "Tüm kayıtlar");
+  const tarihOzeti = () => (durum.bas && durum.bit ? `${gg(durum.bas)} – ${gg(durum.bit)}` : durum.bas ? `${gg(durum.bas)} ve sonrası` : durum.bit ? `${gg(durum.bit)} ve öncesi` : "Tüm kayıtlar");
   const tarihOzetYazi = h("span", { class: "soluk" }, tarihOzeti());
-  const tarihGuncelle = () => { tarihOzetYazi.textContent = tarihOzeti(); sonucCiz(); };
+  const otoNot = h("p", { class: "ipucu" });
+  const notuYaz = () => { otoNot.textContent = durum.otoTarih && durum.bas === durum.otoTarih && !durum.bit ? `Son hesap kapanışından (${gg(durum.otoTarih)}) itibaren otomatik seçildi; değiştirebilirsiniz.` : ""; otoNot.hidden = !otoNot.textContent; };
+  notuYaz();
+  const tarihGuncelle = () => { tarihOzetYazi.textContent = tarihOzeti(); notuYaz(); sonucCiz(); };
   const tarihGirdisi = (alan, etiket) => {
     const g = h("input", { class: "girdi", type: "date", value: durum[alan], "aria-label": etiket, onchange: () => { durum[alan] = g.value; tarihGuncelle(); } });
     tarihKutulari.push([alan, g]);
@@ -195,7 +206,7 @@ export async function ciz() {
     kart(aramaKutusu(durum.arama, (v) => { durum.arama = v; sonucCiz(); }, "Açıklama, tarih, tutar ara"),
       tipKap,
       h("details", { class: "sk-detay" }, h("summary", {}, "Tarih aralığı: ", tarihOzetYazi),
-        h("div", { class: "alan" },
+        h("div", { class: "alan" }, otoNot,
           h("div", { class: "iki-sutun sk-tarih" }, tarihGirdisi("bas", "Başlangıç tarihi"), tarihGirdisi("bit", "Bitiş tarihi")),
           h("div", { class: "sk-tarih-ust" }, h("button", { class: "dugme ikincil kucuk", type: "button", onclick: tumKayitlar }, "Tüm kayıtlar")))),
       // PDF, o an süzülmüş (tarih aralığı, tür, arama) satırları basar; bu yüzden süzgeçlerin hemen altında durur

@@ -319,6 +319,7 @@ function anaSayfa() {
 
 export function sekmeyeGit(id, alt) {
   tumDetaylariKapat();
+  if (id === "sirket_karti") sirketKarti.sekmeAcildi();   // sekme açılınca tarih aralığı kartın son kapanışına göre yeniden belirlenir (yenileme ve veri tazelemede değil)
   if (alt) aktifAlt[id] = alt;
   const secili = aktifAlt[id];
   history.replaceState(null, "", "#" + id + (secili ? "/" + secili : ""));
