@@ -304,7 +304,7 @@ export async function ciz() {
           baslik: `Ödeme${x.o.aciklama ? ` · ${x.o.aciklama}` : ""}`, alt: [x.sira ? gg(x.sira) : "-", x.o.kapsam && x.o.kapsam !== x.sira ? `${gg(x.o.kapsam)} gününe kadar` : ""].filter(Boolean).join(" · "),
           sag: `−${paraKesin(x.o.tutar)}`, ton: "yesil", onclick: yaz ? () => odemeFormu(yer, x.o.id) : undefined, kayit: `yemek_puantaj/${yer.id}`,
         });
-      }, 15)
+      }, 7)   // ilk açılışta 7 kayıt; "Daha fazla göster" 7'şer ekler
       : bosDurum("Bu dönemde kayıt yok."));
   }
 
