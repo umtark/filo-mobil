@@ -405,7 +405,14 @@ async function sekmeCiz(id, kaydirmayiKoru = false) {
   const altListe = altlar(sekme);
   const alt = altSecimi(sekme);
   altCubugu.hidden = altListe.length < 2;
-  altCubugu.replaceChildren(...(altListe.length > 1 ? [cipler(altListe, alt, (k) => sekmeyeGit(id, k))] : []));
+  // Açılır liste (Şirket Kartı: Kart Hesabı / Yemek Puantajı) ya da çipler
+  const altSecici = () => {
+    if (!sekme.altAcilir) return cipler(altListe, alt, (k) => sekmeyeGit(id, k));
+    const secim = h("select", { class: "girdi", "aria-label": "Bölüm seçiniz", onchange: (e) => sekmeyeGit(id, e.target.value) }, altListe.map(([k, ad]) => h("option", { value: k }, ad)));
+    secim.value = alt;
+    return h("label", { class: "alan" }, h("span", {}, "Bölüm seçiniz"), secim);
+  };
+  altCubugu.replaceChildren(...(altListe.length > 1 ? [altSecici()] : []));
   if (!kaydirmayiKoru) icerik.replaceChildren(yukleniyor());
   else sayfalamaHatirla(icerik);   // canlı yenilemede "Daha fazla göster" ile açılan kayıt sayısı korunur
   try {

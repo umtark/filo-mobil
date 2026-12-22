@@ -11,6 +11,9 @@ const ALT = {
   ayarlar: [["hesap", "Hesap"], ["kullanicilar", "Kullanıcılar"], ["yonetim", "Yönetim"]],
 };
 
+// Alt başlıkları etiket (çip) yerine açılır liste olarak gösterilen modüller (Puantajlar ekranındaki seçim gibi).
+const ALT_ACILIR = new Set(["sirket_karti"]);
+
 export const MENU = [
   { id: "dashboard", izin: "dashboard", ikon: "ana-sayfa", metin: "menu_dashboard" },
   // Kendi izni ('sirket_karti') ve kendi tablosu vardır.
@@ -24,7 +27,7 @@ export const MENU = [
   { id: "ic_hizmet", izin: "ic_hizmet", ikon: "ic-hizmet", metin: "menu_ic_hizmet" },
   { id: "okul", izin: "okul", ikon: "okul", metin: "menu_okul_servis" },
   { id: "ayarlar", izin: "ayarlar", ikon: "ayarlar", metin: "menu_ayarlar" },
-].map((m) => ({ ...m, ad: m.ad || baslik(m.metin), resim: `ikon/menu/${m.ikon}.png`, alt: ALT[m.id] || [] }));
+].map((m) => ({ ...m, ad: m.ad || baslik(m.metin), resim: `ikon/menu/${m.ikon}.png`, alt: ALT[m.id] || [], altAcilir: ALT_ACILIR.has(m.id) }));
 
 // Alt çubukta sık kullanılanlar durur (en çok 3); gerisi "Menü"dedir. Sıra: Ana Sayfa, Şirket Kartı, Okul Yönetimi, Fatura Yönetimi, Araç Yönetimi...
 export const ALT_CUBUK_SIRASI = ["dashboard", "sirket_karti", "okul", "fatura", "arac", "kiralik", "petrol", "esnaf", "ic_hizmet", "sirket_evrak", "ayarlar"];
