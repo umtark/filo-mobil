@@ -115,7 +115,7 @@ export function filoOzeti(araclar) {
 }
 
 // Süresi 30 gün içinde dolan ya da geçmiş belgesi/bakımı olan araçlar, araç başına bir kayıt ve TÜM belgeleriyle (araç sekmesindeki gibi).
-// Muayenesi yaklaşan araçlar en üstte, sonra en acil belgesine göre. adet/kritik (15 gün ve altı, geçenler dahil)/geçen belge sayısıdır.
+// Muayenesi yaklaşan araçlar en üstte, sonra en acil belgesine göre. adet/kritik (15 günden az, geçenler dahil)/geçen belge sayısıdır.
 const BELGE_SIRASI = ["muayene", "trafik", "kasko", "koltuk", "guzergah", "yag", "genel"];
 export function uyariOzeti(araclar) {
   const acil = [], hepsi = [];
@@ -127,7 +127,7 @@ export function uyariOzeti(araclar) {
     acil.push({ aracId: a.id, plaka: a.plaka, muayene: Boolean(m), gun: m ? m.gun : Math.min(...u.map((b) => b.gun)), belgeler: [...a.belgeler].sort((x, y) => BELGE_SIRASI.indexOf(x.kod) - BELGE_SIRASI.indexOf(y.kod)) });
   }
   acil.sort((x, y) => y.muayene - x.muayene || x.gun - y.gun);
-  return { araclar: acil, adet: hepsi.length, kritik: hepsi.filter((u) => u.gun <= 15).length, gecen: hepsi.filter((u) => u.gun < 0).length };
+  return { araclar: acil, adet: hepsi.length, kritik: hepsi.filter((u) => u.gun < 15).length, gecen: hepsi.filter((u) => u.gun < 0).length };
 }
 
 // Son hareketler: faturalar ile araç olayları, yağ/bakım/harcama kayıtları; yeniden eskiye.

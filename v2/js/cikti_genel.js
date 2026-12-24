@@ -67,7 +67,7 @@ export function genelVeri({ faturalar, akaryakit, esnaflar, icHizmet, okul, arac
     (firmalar.get(k) || firmalar.set(k, { ad, adet: 0 }).get(k)).adet += 1;
     for (const b of a.belgeler) {
       if (b.gun < 0) { belge.gecen += 1; belge.acil.push({ plaka: a.plaka, ad: b.ad, son: b.son, gun: b.gun }); }
-      else if (b.gun <= 30) { belge.yaklasan += 1; if (b.gun <= 7) belge.acil.push({ plaka: a.plaka, ad: b.ad, son: b.son, gun: b.gun }); }
+      else if (b.gun <= 30) { belge.yaklasan += 1; if (b.gun < 15) belge.acil.push({ plaka: a.plaka, ad: b.ad, son: b.son, gun: b.gun }); }
     }
   }
   belge.acil.sort((x, y) => x.gun - y.gun);
@@ -295,7 +295,7 @@ export function genelDurumPdf(ctx, v) {
   }
   if (v.belge.acil.length) {
     const n = v.belge.acil.length, lim = Math.min(n, DETAY_SINIRI);
-    altBaslik(b, `Acil Belgeler (Geçmiş / 7 gün içinde)${n > lim ? ` — ilk ${lim} / ${n}` : ` (${n})`}`, RENK.filo);
+    altBaslik(b, `Acil Belgeler (Geçmiş / 15 günden az)${n > lim ? ` — ilk ${lim} / ${n}` : ` (${n})`}`, RENK.filo);
     tablo(b, [{ b: "Plaka", g: 42 }, { b: "Belge", g: 56 }, { b: "Tarih", g: 42 }, { b: "Durum", g: 42, hiza: "sag" }],
       v.belge.acil.slice(0, lim).map((a) => [a.plaka, a.ad, gg(a.son), a.gun < 0 ? { m: `GEÇTİ (${-a.gun} gün)`, renk: RENK.gider, kalin: true } : `${a.gun} gün`]), RENK.filo);
   }
