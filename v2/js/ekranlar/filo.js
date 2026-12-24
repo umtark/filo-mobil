@@ -107,12 +107,15 @@ async function kayitEkrani(tur) {
   return h("div", { class: "sayfa-ic" }, yeni, aramaKutusu(d.arama, (v) => { d.arama = v; guncelle(); }, "Plaka ya da açıklama ara"), ozet, sonuc);
 }
 
+// Belge etiketleri ("Muayene · 3 gün"): süresi yaklaşan kehribar, geçen kırmızı (nefes alır), sorunsuz yeşil.
+export const belgeRozetleri = (belgeler) => h("span", { class: "belge-rozetler" }, belgeler.map((b) => h("span", { class: `belge-rozet ${belgeTonu(b.seviye)}` }, `${b.ad} · ${kalanYaz(b.gun)}`)));
+
 export function aracSatiri(a) {
   // Süresi yaklaşan ya da geçen tüm belgeler (muayene, sigorta, bakım...) satırda görünür; en acil önce.
   const uyarilar = a.belgeler.filter((b) => b.seviye !== "iyi");
   return satir({
     baslik: a.plaka, alt: [a.firma, `${a.marka} ${a.model}`.trim()].filter(Boolean).join(" · "),
-    ek: uyarilar.length ? h("span", { class: "belge-rozetler" }, uyarilar.map((b) => h("span", { class: `belge-rozet ${belgeTonu(b.seviye)}` }, `${b.ad} · ${kalanYaz(b.gun)}`))) : null,
+    ek: uyarilar.length ? belgeRozetleri(uyarilar) : null,
     onclick: () => aracAc(a.id, a.plaka), kayit: `araclar/${a.id}`,
   });
 }

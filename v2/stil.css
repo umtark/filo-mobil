@@ -217,18 +217,13 @@ body.geri-yukle *, body.geri-yukle *::before, body.geri-yukle *::after { animati
 .belge-rozet { padding: 1px 9px; border-radius: 999px; background: var(--yuzey2); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .belge-rozet.kirmizi { color: var(--kirmizi); }
 .belge-rozet.kehribar { color: var(--kehribar); }
-/* Masaüstündeki "nefes alıp veren" belge uyarısı (≈3,2 sn): soluk tondan canlı renge. Yalnızca opaklık canlanır (GPU). */
-.belge-rozet:is(.kirmizi, .kehribar), .belge-liste .satir-sag:is(.kirmizi, .kehribar) .satir-tutar {
-  position: relative; isolation: isolate; color: #0f172a; background: color-mix(in srgb, var(--nefes) 38%, #fff);
-}
-.belge-liste .satir-sag:is(.kirmizi, .kehribar) .satir-tutar { padding: 2px 10px; border-radius: 999px; }
-.belge-rozet:is(.kirmizi, .kehribar)::before, .belge-liste .satir-sag:is(.kirmizi, .kehribar) .satir-tutar::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--nefes); z-index: -1; animation: nefes 1.6s ease-in-out infinite alternate;
-}
-.belge-rozet.kirmizi, .belge-liste .satir-sag.kirmizi { --nefes: #ef4444; }
-.belge-rozet.kehribar, .belge-liste .satir-sag.kehribar { --nefes: #f59e0b; }
-@keyframes nefes { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .belge-rozet::before, .belge-liste .satir-tutar::before { animation: none !important; opacity: .7; } }
+.belge-rozet.yesil { color: var(--yesil); }
+/* Belge uyarılarının yazı rengi nefes alır (≈3,2 sn); arka plan eklenmez */
+.belge-rozet:is(.kirmizi, .kehribar), .belge-liste .satir-sag:is(.kirmizi, .kehribar) .satir-tutar { animation: nefes 1.6s ease-in-out infinite alternate; }
+.belge-rozet.kirmizi, .belge-liste .satir-sag.kirmizi { --nefes: var(--kirmizi); }
+.belge-rozet.kehribar, .belge-liste .satir-sag.kehribar { --nefes: var(--kehribar); }
+@keyframes nefes { to { color: color-mix(in srgb, var(--nefes) 45%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .belge-rozet, .belge-liste .satir-tutar { animation: none !important; } }
 /* Esnaf Defteri özet kartları: masaüstündeki gibi sol kenarda durum rengi */
 .esn-kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .esn-kpi-grid > :last-child { grid-column: 1 / -1; }

@@ -114,15 +114,21 @@ export function filoOzeti(araclar) {
   return { toplam: plakalar.size, firmalar };
 }
 
-// Süresi 30 gün içinde dolan ya da geçmiş belgeler/bakımlar. Muayeneler en üstte, sonra diğerleri; her grup kendi içinde en acil önce.
-// Kritik: 15 gün ve altı (geçenler dahil).
+// Süresi 30 gün içinde dolan ya da geçmiş belgesi/bakımı olan araçlar, araç başına bir kayıt ve TÜM belgeleriyle (araç sekmesindeki gibi).
+// Muayenesi yaklaşan araçlar en üstte, sonra en acil belgesine göre. adet/kritik (15 gün ve altı, geçenler dahil)/geçen belge sayısıdır.
+const BELGE_SIRASI = ["muayene", "trafik", "kasko", "koltuk", "guzergah", "yag", "genel"];
 export function uyariOzeti(araclar) {
-  const liste = araclar.flatMap((a) => a.belgeler.filter((b) => b.gun <= 30).map((b) => ({ aracId: a.id, plaka: a.plaka, ad: b.ad, gun: b.gun, muayene: b.kod === "muayene" })))
-    .sort((x, y) => y.muayene - x.muayene || x.gun - y.gun);
-  return { liste, kritik: liste.filter((u) => u.gun <= 15).length, gecen: liste.filter((u) => u.gun < 0).length };
+  const acil = [], hepsi = [];
+  for (const a of araclar) {
+    const u = a.belgeler.filter((b) => b.gun <= 30);
+    if (!u.length) continue;
+    hepsi.push(...u);
+    const m = u.find((b) => b.kod === "muayene");
+    acil.push({ aracId: a.id, plaka: a.plaka, muayene: Boolean(m), gun: m ? m.gun : Math.min(...u.map((b) => b.gun)), belgeler: [...a.belgeler].sort((x, y) => BELGE_SIRASI.indexOf(x.kod) - BELGE_SIRASI.indexOf(y.kod)) });
+  }
+  acil.sort((x, y) => y.muayene - x.muayene || x.gun - y.gun);
+  return { araclar: acil, adet: hepsi.length, kritik: hepsi.filter((u) => u.gun <= 15).length, gecen: hepsi.filter((u) => u.gun < 0).length };
 }
-
-export const uyariOnceligi = (gun) => (gun < 0 ? { ad: baslik("status_very_urgent"), ton: "kirmizi" } : gun <= 15 ? { ad: baslik("status_urgent"), ton: "kirmizi" } : { ad: baslik("status_approaching"), ton: "kehribar" });
 
 // Son hareketler: faturalar ile araç olayları, yağ/bakım/harcama kayıtları; yeniden eskiye.
 export function hareketler(faturalar, araclar) {

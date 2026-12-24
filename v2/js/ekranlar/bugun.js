@@ -6,11 +6,11 @@ import { aylikHesap, okulNakitIbanGelirleri, okulToplam } from "../hesap.js";
 import { servisGiderleri } from "../puantaj.js";
 import { para, bugun, tarihYaz, ayAdi } from "../bicim.js";
 import { durum as okulDurumu } from "./okul.js";
-import { aracAc, aracDurumu } from "./filo.js";
+import { aracAc, aracDurumu, belgeRozetleri } from "./filo.js";
 import { ciktiDugmeleri } from "../cikti.js";
 import { genelVeri, genelDurumPdf } from "../cikti_genel.js";
 import { baslik, duz } from "../metin.js";
-import { DONEMLER, VARSAYILAN_DONEM, donemAraligi, aylikSeri, kpiOzeti, giderKirilimi, gelirKirilimi, filoOzeti, uyariOzeti, uyariOnceligi, hareketler, tutarYaz } from "../ozet.js";
+import { DONEMLER, VARSAYILAN_DONEM, donemAraligi, aylikSeri, kpiOzeti, giderKirilimi, gelirKirilimi, filoOzeti, uyariOzeti, hareketler, tutarYaz } from "../ozet.js";
 import { trendGrafigi, dagilimCubugu, giderDagilimi, paraSayaci, adetSayaci, sayac, canlandir } from "../grafik.js";
 
 // Tek dönem seçimi hem özet kartını hem grafiği yönetir; dinleyiciler her çizimde yeniden kurulur.
@@ -136,7 +136,7 @@ async function donemOzeti(rapor) {
     uyari.ad.textContent = baslik("kpi_kritik_uyari");
     uyari.deger.classList.toggle("kirmizi", u.kritik > 0);
     sayac(uyari.deger, u.kritik, (v) => String(Math.round(v)), { sure: 1200 });
-    uyari.ek.textContent = `${u.liste.length} takipte`;
+    uyari.ek.textContent = `${u.adet} takipte`;
   }
   return kart(kartBasligi(baslik("kpi_header_title"), rapor), finans && cipAlani,
     finans && h("div", { class: "ozet-ust" }, net.el, h("div", { class: "ozet-cift" }, gelir.el, gider.el), kiyasNotu),
@@ -217,15 +217,14 @@ async function tahsilat(sekmeyeGit) {
 }
 
 // ── Yaklaşan belgeler ve son hareketler ─────────────────────────────────────
-// Ana sayfada ilk 5 kayıt görünür; devamı "Daha fazla göster" ile açılır.
+// Ana sayfada ilk 5 araç görünür; devamı "Daha fazla göster" ile açılır.
 async function uyarilar() {
-  const { liste, kritik, gecen } = uyariOzeti(await veri.araclar());
-  const kalan = (gun) => (gun < 0 ? `${baslik("status_overdue")} (${-gun} ${baslik("day_short")})` : `${gun} ${baslik("day_short")}`);
+  const { araclar, adet, kritik, gecen } = uyariOzeti(await veri.araclar());
   return kart(
     kartBasligi(baslik("dash_alerts")),
-    liste.length ? h("p", { class: "soluk" }, `${liste.length} takip · ${baslik("dash_critical")} ${kritik} · ${baslik("dash_overdue")} ${gecen}`) : null,
-    liste.length
-      ? sakin(sayfalamali(liste, (u) => { const o = uyariOnceligi(u.gun); return satir({ baslik: u.plaka, alt: u.ad, sag: kalan(u.gun), sagAlt: o.ad, ton: o.ton, onclick: () => aracAc(u.aracId, u.plaka) }); }, 5), true)
+    araclar.length ? h("p", { class: "soluk" }, `${araclar.length} araç · ${adet} takip · ${baslik("dash_critical")} ${kritik} · ${baslik("dash_overdue")} ${gecen}`) : null,
+    araclar.length
+      ? sakin(sayfalamali(araclar, (a) => satir({ baslik: a.plaka, ek: belgeRozetleri(a.belgeler), onclick: () => aracAc(a.aracId, a.plaka) }), 5))
       : bosDurum("30 gün içinde süresi dolacak belge yok."));
 }
 
