@@ -161,7 +161,7 @@ const ARAC_BELGELERI = [
 
 export function belgeDurumu(son, referans = bugun()) {
   const gun = gunFarki(son, referans);
-  return { gun, seviye: gun < 0 ? "gecmis" : gun <= 30 ? "yakin" : "iyi" };
+  return { gun, seviye: gun < 0 ? "gecmis" : gun < 15 ? "kritik" : gun <= 30 ? "yakin" : "iyi" };
 }
 
 export function aracBelgeleri(a, periyot = {}) {

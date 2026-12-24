@@ -15,7 +15,7 @@ import { para, sayiYaz, tarihYaz, tarihKisa, ayAdi, ayAnahtari, bugun, eslesir, 
 
 const durum = { arac: { arama: "", filtre: "hepsi", firma: "", sira: "plaka" }, ic: { arama: "", ay: null }, kayit: { arama: "" } };
 export const kalanYaz = (gun) => (gun === 0 ? "Bugün bitiyor" : gun > 0 ? `${gun} gün kaldı` : `${-gun} gün geçti`);
-export const belgeTonu = (seviye) => ({ gecmis: "kirmizi", yakin: "kehribar", iyi: "yesil" })[seviye];
+export const belgeTonu = (seviye) => ({ gecmis: "kirmizi", kritik: "kirmizi", yakin: "kehribar", iyi: "yesil" })[seviye];
 
 // Masaüstündeki gibi her modül kendi ekranıdır: Araç Yönetimi, İç Hizmetler.
 export const aracSayfasi = async (alt = "liste") => h("div", { class: "sayfa" }, await (alt === "liste" ? aracEkrani() : kayitEkrani(alt)));

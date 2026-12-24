@@ -222,6 +222,7 @@ body.geri-yukle *, body.geri-yukle *::before, body.geri-yukle *::after { animati
 .belge-rozet:is(.kirmizi, .kehribar), .belge-liste .satir-sag:is(.kirmizi, .kehribar) .satir-tutar { animation: nefes 1.6s ease-in-out infinite alternate; }
 .belge-rozet.kirmizi, .belge-liste .satir-sag.kirmizi { --nefes: var(--kirmizi); }
 .belge-rozet.kehribar, .belge-liste .satir-sag.kehribar { --nefes: var(--kehribar); }
+.belge-rozet.kirmizi::before, .belge-liste .satir-sag.kirmizi .satir-tutar::before { content: "! "; font-weight: 800; }
 @keyframes nefes { to { color: color-mix(in srgb, var(--nefes) 45%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .belge-rozet, .belge-liste .satir-tutar { animation: none !important; } }
 /* Esnaf Defteri özet kartları: masaüstündeki gibi sol kenarda durum rengi */
