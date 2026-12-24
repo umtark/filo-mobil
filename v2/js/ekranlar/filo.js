@@ -108,7 +108,7 @@ async function kayitEkrani(tur) {
 }
 
 // Belge etiketleri ("Muayene · 3 gün"): süresi yaklaşan kehribar, geçen kırmızı (nefes alır), sorunsuz yeşil.
-export const belgeRozetleri = (belgeler) => h("span", { class: "belge-rozetler" }, belgeler.map((b) => h("span", { class: `belge-rozet ${belgeTonu(b.seviye)}` }, `${b.ad} · ${kalanYaz(b.gun)}`)));
+export const belgeRozetleri = (belgeler) => h("span", { class: "belge-rozetler" }, belgeler.map((b) => h("span", { class: `belge-rozet ${belgeTonu(b.seviye)}` }, `${b.ad} · ${kalanYaz(b.gun)}${b.gun < 15 ? " !" : ""}`)));
 
 export function aracSatiri(a) {
   // Süresi yaklaşan ya da geçen tüm belgeler (muayene, sigorta, bakım...) satırda görünür; en acil önce.

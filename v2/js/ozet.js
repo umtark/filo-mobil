@@ -124,7 +124,7 @@ export function uyariOzeti(araclar) {
     if (!u.length) continue;
     hepsi.push(...u);
     const m = u.find((b) => b.kod === "muayene");
-    acil.push({ aracId: a.id, plaka: a.plaka, muayene: Boolean(m), gun: m ? m.gun : Math.min(...u.map((b) => b.gun)), belgeler: [...a.belgeler].sort((x, y) => BELGE_SIRASI.indexOf(x.kod) - BELGE_SIRASI.indexOf(y.kod)) });
+    acil.push({ aracId: a.id, plaka: a.plaka, muayene: Boolean(m), gun: m ? m.gun : Math.min(...u.map((b) => b.gun)), belgeler: [...u].sort((x, y) => BELGE_SIRASI.indexOf(x.kod) - BELGE_SIRASI.indexOf(y.kod)) });
   }
   acil.sort((x, y) => y.muayene - x.muayene || x.gun - y.gun);
   return { araclar: acil, adet: hepsi.length, kritik: hepsi.filter((u) => u.gun < 15).length, gecen: hepsi.filter((u) => u.gun < 0).length };
