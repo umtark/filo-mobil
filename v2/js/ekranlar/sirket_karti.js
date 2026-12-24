@@ -4,7 +4,7 @@ import { h, ikon, kart, segment, aramaKutusu, bosDurum, gunGruplu, sayfalamali, 
 import * as veri from "../veri.js";
 import { yurumeBakiyeleri } from "../hesap.js";
 import { formAc, onayAc } from "../form.js";
-import { yapistirCoz, aylikHarcamaSerisi, islemSuz, sonHesapKapanisi, donemBaslangici, aralikToplami } from "../sirket_karti_hesap.js";
+import { yapistirCoz, aylikHarcamaSerisi, islemSuz, sonHesapKapanisi, donemBaslangici, kapananIslemler, aralikToplami } from "../sirket_karti_hesap.js";
 import { trendGrafigi, gecisliTutar, tl0 } from "../grafik.js";
 import { ciktiDugmeleri } from "../cikti.js";
 import { sirketKartiPdf } from "../cikti_muhasebe.js";
@@ -159,11 +159,15 @@ export async function ciz() {
     durum.bit = "";
     durum.otoKart = k.id;
   }
+  // Otomatik aralıkta kapatma ödemesi ve öncesi, aynı gün olsa da döneme girmez
+  const kapanan = kapananIslemler(k.islemler);
+  const haric = () => (oto && durum.bas === oto && durum.otoTarih === oto ? kapanan : null);
+  const suz = () => islemSuz(tumSatirlar, { ...durum, haric: haric() });
 
   // Arama yazılırken ekran baştan çizilmez (odak kaybolmasın): yalnızca sonuç alanı yenilenir.
   const sonucKap = h("div", { class: "form" });
   const sonucCiz = () => {
-    const satirlar = islemSuz(tumSatirlar, durum);
+    const satirlar = suz();
     sonucKap.replaceChildren(
       h("p", { class: "soluk ozet-satir" }, `${satirlar.length} işlem`),
       satirlar.length
@@ -185,10 +189,10 @@ export async function ciz() {
   const harcamaYazi = h("p", { class: "sk-toplam-tutar kirmizi" }), odemeYazi = h("p", { class: "sk-toplam-tutar yesil" });
   const aralikNotu = h("p", { class: "ipucu" }), devirNotu = h("p", { class: "ipucu" });
   const ozetYaz = () => {
-    const t = aralikToplami(k.islemler, durum.bas, durum.bit);
+    const t = aralikToplami(k.islemler, durum.bas, durum.bit, haric());
     gecisliTutar(harcamaYazi, `${k.id}:harcama`, t.harcama, tl0);
     gecisliTutar(odemeYazi, `${k.id}:odeme`, t.odeme, tl0);
-    aralikNotu.textContent = `Harcama ve ödeme: ${durum.bas || durum.bit ? tarihOzeti() : "tüm kayıtlar"}`;
+    aralikNotu.textContent = `Harcama ve ödeme: ${haric() && kapanis ? `${gg(isoTarih(kapanis))} hesap kapatmasından sonrası` : durum.bas || durum.bit ? tarihOzeti() : "tüm kayıtlar"}`;
     devirNotu.textContent = t.devreden ? `Önceki dönemden devreden ${t.devreden > 0 ? "borç" : "fazla ödeme"}: ${paraKesin(Math.abs(t.devreden))}` : "";
     devirNotu.hidden = !t.devreden;
   };
@@ -226,7 +230,7 @@ export async function ciz() {
           h("div", { class: "sk-tarih-ust" }, h("button", { class: "dugme ikincil kucuk", type: "button", onclick: tumKayitlar }, "Tüm kayıtlar")))),
       // PDF, o an süzülmüş (tarih aralığı, tür, arama) satırları basar; bu yüzden süzgeçlerin hemen altında durur
       h("div", { class: "cikti-grup" },
-        ciktiDugmeleri({ dosya: `sirket_karti_${k.isim.replace(/[^\p{L}\p{N}]+/gu, "_")}`, pdf: { yatay: true, altSol: "Şirket Kartı Hesap Ekstresi", uret: (c) => sirketKartiPdf(c, k, islemSuz(tumSatirlar, durum), tarihOzeti()) } }))),
+        ciktiDugmeleri({ dosya: `sirket_karti_${k.isim.replace(/[^\p{L}\p{N}]+/gu, "_")}`, pdf: { yatay: true, altSol: "Şirket Kartı Hesap Ekstresi", uret: (c) => sirketKartiPdf(c, k, suz(), tarihOzeti()) } }))),
     sonucKap,
     aylik.length > 0 && h("details", { class: "kart sk-detay sk-grafik" }, h("summary", {}, "Aylık harcama grafiği"),
       trendGrafigi(aylik, null, { gelir: "Ödeme", gider: "Harcama", net: "Kalan borç", baslik: "Aylık harcama ve ödeme" }))));

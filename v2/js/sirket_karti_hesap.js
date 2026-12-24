@@ -2,9 +2,10 @@
 import { ayAnahtari, ayEkle, aramaNorm, isoTarih, tarihYaz, paraKesin } from "./bicim.js";
 // Liste süzgeci: tip (hepsi/harcama/odeme), tarih aralığı (bas/bit ISO, boş = sınırsız; aralık seçiliyken tarihsiz kayıt gizlenir) ve arama
 // (açıklama, tarih ya da tutarda; yazılan her sözcük geçmeli). satirlar: [{ i: { odeme, toplam, tarih: Date, aciklama } }]
-export function islemSuz(satirlar, { tip = "hepsi", arama = "", bas = "", bit = "" } = {}) {
+export function islemSuz(satirlar, { tip = "hepsi", arama = "", bas = "", bit = "", haric = null } = {}) {
   const parcalar = aramaNorm(arama).split(" ").filter(Boolean);
   return satirlar.filter(({ i }) => {
+    if (haric && haric.has(i)) return false;
     if ((tip === "harcama" && i.odeme) || (tip === "odeme" && !i.odeme)) return false;
     const gun = i.tarih ? isoTarih(i.tarih) : "";
     if ((bas || bit) && (!gun || (bas && gun < bas) || (bit && gun > bit))) return false;
@@ -23,30 +24,32 @@ const iki = (n) => String(n).padStart(2, "0");
 function kapanisBul(islemler) {
   const sirali = islemler.map((i, idx) => ({ i, idx })).filter(({ i }) => i.tarih)
     .sort((a, b) => a.i.tarih - b.i.tarih || a.idx - b.idx);
-  let bakiye = 0, son = null, sonraAyniGun = false;
-  for (const { i } of sirali) {
+  let bakiye = 0, son = null, sonSira = -1, sonraAyniGun = false;
+  for (const [n, { i }] of sirali.entries()) {
     bakiye += i.odeme ? -i.toplam : i.toplam;
     const kapatma = aramaNorm(i.aciklama).includes("hesap kapat");
-    if (kapatma || Math.abs(bakiye) < 0.005) { son = i.tarih; sonraAyniGun = false; }
+    if (kapatma || Math.abs(bakiye) < 0.005) { son = i.tarih; sonSira = n; sonraAyniGun = false; }
     else if (son && i.tarih.getTime() === son.getTime()) sonraAyniGun = true;
   }
-  return { son: son ? new Date(son) : null, sonraAyniGun };
+  return { son: son ? new Date(son) : null, sonraAyniGun, kapanan: new Set(sirali.slice(0, sonSira + 1).map((x) => x.i)) };
 }
 export const sonHesapKapanisi = (islemler) => kapanisBul(islemler).son;
+// Kapatma işlemi ve öncesi: açık döneme girmez (kapanışla aynı gün sonradan girilenler girer).
+export const kapananIslemler = (islemler) => kapanisBul(islemler).kapanan;
 
-// Açık dönemin ilk günü: kapanışın ertesi günü (kapanış ödemesi döneme girmez). Kapanışla aynı gün sonradan kayıt girildiyse o gün de dahildir. Kapanış yoksa null.
+// Açık dönemin ilk günü: kapanışın ertesi günü. Kapanışla aynı gün sonradan kayıt girildiyse o gün (kapanan işlemler yine hariç). Kapanış yoksa null.
 export function donemBaslangici(islemler) {
   const { son, sonraAyniGun } = kapanisBul(islemler);
   if (!son || sonraAyniGun) return son;
   return new Date(son.getFullYear(), son.getMonth(), son.getDate() + 1);
 }
 
-// Seçili aralıktaki harcama ve ödeme; devreden: aralık başlamadan önceki kalan borç (+ borç, - fazla ödeme).
-export function aralikToplami(islemler, bas = "", bit = "") {
+// Seçili aralıktaki harcama ve ödeme; devreden: aralığa girmeyen önceki işlemlerin kalan borcu (+ borç, - fazla ödeme).
+export function aralikToplami(islemler, bas = "", bit = "", haric = null) {
   const t = { harcama: 0, odeme: 0, devreden: 0 };
-  for (const { i } of islemSuz(islemler.map((x) => ({ i: x })), { bas, bit })) t[i.odeme ? "odeme" : "harcama"] += i.toplam;
-  if (bas) for (const i of islemler) if (!i.tarih || isoTarih(i.tarih) < bas) t.devreden += i.odeme ? -i.toplam : i.toplam;
-  for (const k of Object.keys(t)) t[k] = Math.round(t[k] * 100) / 100;
+  for (const { i } of islemSuz(islemler.map((x) => ({ i: x })), { bas, bit, haric })) t[i.odeme ? "odeme" : "harcama"] += i.toplam;
+  for (const i of islemler) if ((haric && haric.has(i)) || (bas && (!i.tarih || isoTarih(i.tarih) < bas))) t.devreden += i.odeme ? -i.toplam : i.toplam;
+  for (const k of Object.keys(t)) t[k] = Math.round(t[k] * 100) / 100 || 0;
   return t;
 }
 
