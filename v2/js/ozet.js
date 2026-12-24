@@ -114,9 +114,11 @@ export function filoOzeti(araclar) {
   return { toplam: plakalar.size, firmalar };
 }
 
-// Süresi 30 gün içinde dolan ya da geçmiş belgeler/bakımlar (en acil önce). Kritik: 15 gün ve altı (geçenler dahil).
+// Süresi 30 gün içinde dolan ya da geçmiş belgeler/bakımlar. Muayeneler en üstte, sonra diğerleri; her grup kendi içinde en acil önce.
+// Kritik: 15 gün ve altı (geçenler dahil).
 export function uyariOzeti(araclar) {
-  const liste = araclar.flatMap((a) => a.belgeler.filter((b) => b.gun <= 30).map((b) => ({ aracId: a.id, plaka: a.plaka, ad: b.ad, gun: b.gun }))).sort((x, y) => x.gun - y.gun);
+  const liste = araclar.flatMap((a) => a.belgeler.filter((b) => b.gun <= 30).map((b) => ({ aracId: a.id, plaka: a.plaka, ad: b.ad, gun: b.gun, muayene: b.kod === "muayene" })))
+    .sort((x, y) => y.muayene - x.muayene || x.gun - y.gun);
   return { liste, kritik: liste.filter((u) => u.gun <= 15).length, gecen: liste.filter((u) => u.gun < 0).length };
 }
 
