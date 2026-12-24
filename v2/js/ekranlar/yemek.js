@@ -234,7 +234,8 @@ export async function ciz() {
     gecisliTutar(h("p", { class: "buyuk-sayi" }), `${yer.id}:kalan`, t.kalan, (v) => paraKesin(Math.abs(v)), { farkYaz: paraKesin }),
     h("div", { class: "sk-toplam" },
       h("div", {}, h("p", { class: "kart-etiket" }, "Toplam yemek"), gecisliTutar(h("p", { class: "sk-toplam-tutar kirmizi" }), `${yer.id}:yemek`, t.tutar, tl0)),
-      h("div", {}, h("p", { class: "kart-etiket" }, "Toplam ödeme"), gecisliTutar(h("p", { class: "sk-toplam-tutar yesil" }), `${yer.id}:odeme`, t.odenen, tl0))));
+      h("div", {}, h("p", { class: "kart-etiket" }, "Toplam ödeme"), gecisliTutar(h("p", { class: "sk-toplam-tutar yesil" }), `${yer.id}:odeme`, t.odenen, tl0))),
+    h("p", { class: "ipucu" }, "Tüm kayıtların toplamı · tarihe bağlı değil"));
 
   // Ürünler ve fiyatlar: dokununca düzenlenir; eklemek yazma yetkisi ister
   const urunKarti = kart(h("div", { class: "kart-baslik" }, h("h3", {}, "Ürünler ve fiyatlar"),
