@@ -167,7 +167,7 @@ function odemeFormu(yer, odemeId, varsayilan = {}) {
       { ad: "tarih", etiket: "Ödeme tarihi", tur: "tarih", zorunlu: true, bugun: true },
       { ad: "tutar", etiket: "Tutar (₺)", tur: "para", zorunlu: true, zorunluPozitif: true },
       { ad: "kapsam", etiket: "Şu güne kadar olan yemekleri kapatır", tur: "tarih", iso: true, zorunlu: true, bugun: true, ipucu: "Sonraki dönem bu günden sonra başlar." },
-      { ad: "aciklama", etiket: "Açıklama", tur: "uzun", satir: 2, varsayilan: "", yerTutucu: "İsteğe bağlı" },
+      { ad: "aciklama", etiket: "Açıklama", tur: "uzun", buyuk: true, satir: 2, varsayilan: "", yerTutucu: "İsteğe bağlı" },
     ],
     kaydet: async (g) => {
       const kayit = { tarih: g.tarih, tutar: g.tutar, kapsam: g.kapsam, aciklama: g.aciklama };

@@ -58,7 +58,7 @@ function islemFormu(kartId, islemId, odeme) {
       deger: eski ? { tarih: eski.tarih, aciklama: eski.aciklama, tutar: eski.toplam } : {},
       alanlar: [
         { ad: "tarih", etiket: "Tarih", tur: "tarih", zorunlu: true, bugun: true },
-        { ad: "aciklama", etiket: "Açıklama", tur: "uzun", satir: 2, varsayilan: "", yerTutucu: odemeMi ? "Örn. Maaşına yatırıldı" : "Örn. OFİS YEMEK ÜCRETİ" },
+        { ad: "aciklama", etiket: "Açıklama", tur: "uzun", buyuk: true, satir: 2, varsayilan: "", yerTutucu: odemeMi ? "Örn. Maaşına yatırıldı" : "Örn. OFİS YEMEK ÜCRETİ" },
         { ad: "tutar", etiket: "Tutar (₺)", tur: "para", zorunlu: true, zorunluPozitif: true },
       ],
       kaydet: async (g) => {

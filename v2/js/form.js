@@ -55,9 +55,10 @@ function alanKur(a, deger) {
     return { kok: etiketle(s), oku: () => s.value, bos: () => s.value === "" };
   }
   if (a.tur === "uzun") {
-    const t = h("textarea", { class: "girdi metin-alani", rows: String(a.satir || 3), "aria-label": a.etiket, maxlength: String(a.uzunluk || 2000) });
+    const t = h("textarea", { class: "girdi metin-alani", rows: String(a.satir || 3), "aria-label": a.etiket, maxlength: String(a.uzunluk || 2000), autocapitalize: a.buyuk ? "characters" : undefined });
     t.value = ilk;
-    return { kok: etiketle(t), oku: () => t.value.trim(), bos: () => !t.value.trim() };
+    const oku = () => { const v = t.value.trim(); return a.buyuk ? v.toLocaleUpperCase("tr") : v; };
+    return { kok: etiketle(t), oku, bos: () => !t.value.trim() };
   }
   if (a.tur === "tarih") {
     const g = h("input", { class: "girdi", type: "date", value: trdenIso(ilk) || (a.bugun ? isoTarih(new Date()) : ""), "aria-label": a.etiket });
