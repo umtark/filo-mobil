@@ -190,6 +190,17 @@ body.geri-yukle *, body.geri-yukle *::before, body.geri-yukle *::after { animati
   background: none; border: 0; border-bottom: 1px solid var(--cizgi);
 }
 .liste > .satir:last-of-type, .kart .satir:last-child { border-bottom: 0; }
+/* Şirket Kartı kontrol tikleri: solda kutu, tikli satır yeşil; toplam şeridi kaydırınca üstte sabit kalır */
+.sk-satir { display: flex; align-items: center; gap: 8px; padding-inline-start: 4px; border-bottom: 1px solid var(--cizgi); transition: background-color .2s; }
+.sk-satir > .satir { flex: 1; min-width: 0; border-bottom: 0; }
+.sk-satir.tikli { background: color-mix(in srgb, var(--yesil) 20%, transparent); }
+.sk-tik-cubugu { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--cizgi); background: var(--yuzey); }
+.sk-tik-cubugu > div { min-width: 0; }
+.sk-tik-cubugu.dolu { border-color: var(--yesil); box-shadow: 0 6px 16px rgba(0, 0, 0, .25); }
+.sk-tik-ana { font-weight: 600; font-variant-numeric: tabular-nums; }
+.sk-tik-cubugu.dolu .sk-tik-ana { color: var(--yesil); font-size: 18px; }
+.sk-tik-cubugu .dugme { flex: none; }
+.sk-taksit-satir { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-top: 1px solid var(--cizgi); }
 .satir-metin { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .satir-baslik { font-weight: 600; overflow-wrap: anywhere; }
 .satir-alt { font-size: 13px; color: var(--soluk); overflow-wrap: anywhere; }

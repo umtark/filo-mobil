@@ -1,5 +1,5 @@
 // Şirket Kartı: Excel'den kopyalanan satırları (Tarih | Açıklama | Harcama | Ödeme | Bakiye) işlemlere çevirir (masaüstündeki sirket_karti.yapistir_coz ile aynı kural).
-import { ayAnahtari, ayEkle, aramaNorm, isoTarih, tarihYaz, paraKesin } from "./bicim.js";
+import { ayAnahtari, ayEkle, aramaNorm, isoTarih, tarihYaz, paraKesin, tarihCoz, bugun } from "./bicim.js";
 // Liste süzgeci: tip (hepsi/harcama/odeme), tarih aralığı (bas/bit ISO, boş = sınırsız; aralık seçiliyken tarihsiz kayıt gizlenir) ve arama
 // (açıklama, tarih ya da tutarda; yazılan her sözcük geçmeli). satirlar: [{ i: { odeme, toplam, tarih: Date, aciklama } }]
 export function islemSuz(satirlar, { tip = "hepsi", arama = "", bas = "", bit = "", haric = null } = {}) {
@@ -51,6 +51,33 @@ export function aralikToplami(islemler, bas = "", bit = "", haric = null) {
   for (const i of islemler) if ((haric && haric.has(i)) || (bas && (!i.tarih || isoTarih(i.tarih) < bas))) t.devreden += i.odeme ? -i.toplam : i.toplam;
   for (const k of Object.keys(t)) t[k] = Math.round(t[k] * 100) / 100 || 0;
   return t;
+}
+
+// ── Taksit planı ────────────────────────────────────────────────────────────
+// Kartta `taksitler`: [{ id, aciklama, toplam, adet, ilk (ilk eklenen taksit no), ilkTarih "gg.aa.yyyy" }]. Eklenen taksit işlemi taksit_id ve
+// taksit_no taşır; kimliği "plan-no" olduğu için iki cihazdan eklense de eşitlemede tek kayıt olur. Masaüstündeki _sk_taksit_* ile aynı kurallar.
+const tl = (n) => `${new Intl.NumberFormat("tr-TR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }).format(n)} TL`;
+
+// Kuruş farkı son taksite yazılır.
+export function taksitTutari(toplam, adet, no) {
+  const pay = Math.round((toplam / adet) * 100) / 100;
+  return no < adet ? pay : Math.round((toplam - pay * (adet - 1)) * 100) / 100;
+}
+
+export function taksitIslemi(plan, no, tarih) {
+  const tutar = taksitTutari(plan.toplam, plan.adet, no);
+  const aciklama = `${plan.aciklama ? `${plan.aciklama} - ` : ""}${tl(plan.toplam)} / ${plan.adet} TAKSİT = ${no}. TAKSİT${no === plan.adet ? " (SON TAKSİT)" : ""}`;
+  return { id: `${plan.id}-${no}`, taksit_id: plan.id, taksit_no: no, tarih, plaka: "", islem_tipi: "", aciklama, tutar, iscilik: 0, toplam: tutar, is_odeme: false };
+}
+
+// Sıradaki taksit; plan bittiyse null. vadesi: sıradakinin ayı gelmiş. islemler: kartın ham işlemleri.
+export function taksitDurumu(plan, islemler, gun = bugun()) {
+  const no = 1 + Math.max(plan.ilk - 1, ...islemler.filter((i) => i.taksit_id === plan.id).map((i) => Number(i.taksit_no) || 0));
+  if (no > plan.adet) return null;
+  const ay = ayEkle(ayAnahtari(tarihCoz(plan.ilkTarih) || gun), no - plan.ilk);
+  const tutar = taksitTutari(plan.toplam, plan.adet, no);
+  const kalanTutar = Math.round((plan.toplam - taksitTutari(plan.toplam, plan.adet, 1) * (no - 1)) * 100) / 100;
+  return { no, tutar, ay, vadesi: ay <= ayAnahtari(gun), kalanTutar };
 }
 
 // Aylık harcama/ödeme serisi (ilk işlemin ayından sonuncuya, aradaki boş aylar dahil). Grafikteki gelir = ödeme, gider = harcama, net = ay sonu kalan borç.

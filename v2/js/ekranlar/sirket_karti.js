@@ -1,21 +1,23 @@
 // Şirket Kartı (masaüstündeki "Şirket Kartı" sayfasının aynısı): şirketin kartı olmadığı için personelin şahsi kartıyla yapılan harcamaların defteri.
 // Harcama borcu artırır, ödeme (maaşa yatırma) bakiyeyi düşürür. Kartlar kendi `sirket_karti` tablosunda durur (kayıt = isim + islemler, esnaf defteriyle aynı biçim).
-import { h, ikon, kart, segment, aramaKutusu, bosDurum, gunGruplu, sayfalamali, detayYenile, panelAc, toast } from "../ui.js";
+import { h, ikon, kart, segment, aramaKutusu, bosDurum, gunGruplu, sayfalamali, detayYenile, panelAc, toast, animOnay } from "../ui.js";
 import * as veri from "../veri.js";
 import { yurumeBakiyeleri } from "../hesap.js";
-import { formAc, onayAc } from "../form.js";
-import { yapistirCoz, aylikHarcamaSerisi, islemSuz, sonHesapKapanisi, donemBaslangici, kapananIslemler, aralikToplami } from "../sirket_karti_hesap.js";
+import { formAc, onayAc, trTarih } from "../form.js";
+import { yapistirCoz, aylikHarcamaSerisi, islemSuz, sonHesapKapanisi, donemBaslangici, kapananIslemler, aralikToplami, taksitIslemi, taksitDurumu } from "../sirket_karti_hesap.js";
 import { trendGrafigi, gecisliTutar, tl0 } from "../grafik.js";
 import { ciktiDugmeleri } from "../cikti.js";
 import { sirketKartiPdf } from "../cikti_muhasebe.js";
 import { ayEtiketi } from "../ozet.js";
-import { para, paraKesin, tarihYaz, sirala, isoTarih } from "../bicim.js";
+import { para, paraKesin, tarihYaz, sirala, isoTarih, bugun, ayAdi } from "../bicim.js";
 
 // Tarih aralığı kart seçilince (sekme her açıldığında) son hesap kapanışının ertesinden otomatik gelir, bitiş sınırsızdır; kullanıcı istediği gibi değiştirebilir.
 // otoKart: otomatik aralığın uygulandığı kart (ekran yenilense de kullanıcının değişikliği ezilmez); otoTarih: uygulanan başlangıç (ISO).
-export const durum = { secili: "", tip: "hepsi", arama: "", bas: "", bit: "", otoKart: "", otoTarih: "" };
-// Sekme yeniden açıldı: aralık bir sonraki çizimde kartın son kapanışına göre yeniden belirlenir.
-export const sekmeAcildi = () => { durum.otoKart = ""; };
+export const durum = { secili: "", tip: "hepsi", arama: "", bas: "", bit: "", otoKart: "", otoTarih: "", tikler: new Set() };
+// Sekme yeniden açıldı: aralık bir sonraki çizimde kartın son kapanışına göre yeniden belirlenir; kontrol tikleri silinir.
+export const sekmeAcildi = () => { durum.otoKart = ""; durum.tikler.clear(); };
+// Kontrol tiki kaydedilmez; tutarı değişen kaydın tiki düşer.
+const tikAnahtari = (i) => `${i.id}|${i.toplam}`;
 
 const kalanTonu = (k) => (k > 0.005 ? "kirmizi" : k < -0.005 ? "yesil" : "kehribar");
 const yenile = () => detayYenile({ kok: true });
@@ -53,21 +55,32 @@ function islemFormu(kartId, islemId, odeme) {
     if (!k) return;
     const eski = islemId ? (k.islemler || []).find((x) => x.id === islemId) : null;
     const odemeMi = eski ? Boolean(eski.is_odeme) : odeme;
+    const taksitli = !eski && !odemeMi;
     formAc({
       baslik: `${eski ? "Kaydı düzenle" : odemeMi ? "Ödeme yap" : "Harcama ekle"} · ${k.isim}`,
       deger: eski ? { tarih: eski.tarih, aciklama: eski.aciklama, tutar: eski.toplam } : {},
       alanlar: [
         { ad: "tarih", etiket: "Tarih", tur: "tarih", zorunlu: true, bugun: true },
         { ad: "aciklama", etiket: "Açıklama", tur: "uzun", buyuk: true, satir: 2, varsayilan: "", yerTutucu: odemeMi ? "Örn. Maaşına yatırıldı" : "Örn. OFİS YEMEK ÜCRETİ" },
-        { ad: "tutar", etiket: "Tutar (₺)", tur: "para", zorunlu: true, zorunluPozitif: true },
+        { ad: "tutar", etiket: "Tutar (₺)", tur: "para", zorunlu: true, zorunluPozitif: true, ipucu: taksitli ? "Taksitliyse toplam tutarı yazın." : "" },
+        ...(taksitli ? [{ yan: [
+          { ad: "adet", etiket: "Taksit sayısı", tur: "sayi", tamSayi: true, yerTutucu: "Tek çekim" },
+          { ad: "no", etiket: "Kaçıncı taksit", tur: "sayi", tamSayi: true, yerTutucu: "1" },
+        ] }] : []),
       ],
       kaydet: async (g) => {
+        const adet = taksitli ? g.adet : 0, no = g.no || 1;
+        if (adet > 1 && (no < 1 || no > adet)) throw new Error(`Kaçıncı taksit 1 ile ${adet} arasında olmalı.`);
         const kayit = { tarih: g.tarih, plaka: "", islem_tipi: "", aciklama: g.aciklama, tutar: g.tutar, iscilik: 0, toplam: g.tutar, is_odeme: odemeMi };
+        const plan = adet > 1 ? { id: veri.yeniKimlik(), aciklama: g.aciklama, toplam: g.tutar, adet, ilk: no, ilkTarih: g.tarih } : null;
         await veri.kayitKaydet("sirket_karti", kartId, (v) => {
           const liste = Array.isArray(v.islemler) ? v.islemler : (v.islemler = []);
           const i = eski ? liste.findIndex((x) => x.id === islemId) : -1;
           if (i >= 0) liste[i] = { ...liste[i], ...kayit };
-          else liste.push({ id: veri.yeniKimlik(), ...kayit });
+          else if (plan) {
+            v.taksitler = [...(v.taksitler || []).filter((p) => p.id !== plan.id), plan];
+            liste.push(taksitIslemi(plan, no, g.tarih));
+          } else liste.push({ id: veri.yeniKimlik(), ...kayit });
           return v;
         });
         await yenile();
@@ -79,6 +92,47 @@ function islemFormu(kartId, islemId, odeme) {
       silMesaj: "Bu işlem silinsin mi?",
     });
   });
+}
+
+// Sıradaki taksiti bugünün tarihiyle karta ekler; başka cihaz eklediyse ikinci kez eklenmez.
+async function taksitEkle(kartId, planId, dugme) {
+  dugme.disabled = true;
+  try {
+    let eklenen = null;
+    await veri.kayitKaydet("sirket_karti", kartId, (v) => {
+      const plan = (v.taksitler || []).find((p) => p.id === planId);
+      const d = plan && taksitDurumu(plan, v.islemler || []);
+      eklenen = d ? taksitIslemi(plan, d.no, trTarih(bugun())) : null;
+      if (eklenen) v.islemler = [...(v.islemler || []), eklenen];
+      return v;
+    });
+    if (eklenen) toast(`${eklenen.taksit_no}. taksit (${paraKesin(eklenen.toplam)}) eklendi`, "basari");
+    await yenile();
+  } catch (e) { toast(e.message, "hata"); dugme.disabled = false; }
+}
+
+async function taksitSil(kartId, plan) {
+  if (!(await onayAc("Plan silinsin mi?", `'${plan.aciklama || "Taksit"}' için kalan taksitler hatırlatılmaz; eklenmiş kayıtlar silinmez.`))) return;
+  try {
+    await veri.kayitKaydet("sirket_karti", kartId, (v) => { v.taksitler = (v.taksitler || []).filter((p) => p.id !== plan.id); return v; });
+    await yenile();
+  } catch (e) { toast(e.message, "hata"); }
+}
+
+// Süren taksit planları: ayı gelen öne alınır ve bölüm açık gelir.
+function taksitKarti(ham, yaz) {
+  const planlar = (ham && ham.taksitler || []).map((p) => ({ p, d: taksitDurumu(p, ham.islemler || []) })).filter((x) => x.d)
+    .sort((a, b) => a.d.ay.localeCompare(b.d.ay));
+  if (!planlar.length) return null;
+  const vadesi = planlar.filter((x) => x.d.vadesi).length;
+  return h("details", { class: "kart sk-detay sk-taksit", open: vadesi > 0 },
+    h("summary", {}, vadesi ? `Taksitler · ${vadesi} tanesi eklenmeyi bekliyor` : `Taksitler (${planlar.length})`),
+    planlar.map(({ p, d }) => h("div", { class: "sk-taksit-satir" },
+      h("span", { class: "satir-baslik" }, p.aciklama || "Taksitli harcama"),
+      h("span", { class: "satir-alt" }, `${d.no}/${p.adet}. taksit · ${paraKesin(d.tutar)} · ${ayAdi(d.ay)} · eklenmemiş toplam ${paraKesin(d.kalanTutar)}`),
+      yaz && h("div", { class: "sk-arac" },
+        h("button", { class: `dugme kucuk ${d.vadesi ? "harcama" : "ikincil"}`, type: "button", onclick: (e) => taksitEkle(ham.id, p.id, e.currentTarget) }, d.vadesi ? `${d.no}/${p.adet} taksiti ekle` : "Şimdi ekle"),
+        h("button", { class: "dugme ikincil kucuk", type: "button", onclick: () => taksitSil(ham.id, p) }, "Planı sil")))));
 }
 
 // Excel'den kopyalanan satırları karta ekler (Tarih | Açıklama | Harcama | Ödeme | Bakiye); yapıştırınca okunan satırlar özetlenir.
@@ -109,7 +163,8 @@ function yapistirPaneli(k) {
   h("label", { class: "alan" }, h("span", {}, "Excel satırları"), metin), ozet, hata, ekle));
 }
 
-function islemSatiri({ i, kalan }, kartId, yaz) {
+// tik: { acik, degisti(acik) } verilirse satırın soluna kontrol kutusu konur; tikli satır yeşil olur.
+function islemSatiri({ i, kalan }, kartId, yaz, tik) {
   const [ok, ton] = kalan > 0.005 ? ["▲ ", "kirmizi"] : kalan < -0.005 ? ["▼ -", "yesil"] : ["", ""];
   const govde = [
     h("span", { class: "satir-metin" }, h("span", { class: "satir-baslik" }, i.aciklama || (i.odeme ? "Ödeme" : "-")), h("span", { class: "satir-alt" }, tarihYaz(i.tarih))),
@@ -117,9 +172,15 @@ function islemSatiri({ i, kalan }, kartId, yaz) {
       h("span", { class: "satir-tutar" }, (i.odeme ? "" : "+") + paraKesin(i.toplam)),
       h("span", { class: "satir-alt " + ton }, `Kalan borç: ${ok}${paraKesin(Math.abs(kalan))}`)),
   ];
-  return yaz && i.id
+  const satir_ = yaz && i.id
     ? h("button", { class: "satir", type: "button", onclick: () => islemFormu(kartId, i.id), "data-kayit": `sirket_karti/${kartId}` }, [...govde, h("span", { class: "satir-ok" })])
     : h("div", { class: "satir", "data-kayit": `sirket_karti/${kartId}` }, govde);
+  if (!tik) return satir_;
+  const kap = h("div", { class: "sk-satir" + (tik.acik ? " tikli" : "") });
+  const kutu = animOnay({ isaretli: tik.acik, degisti: (a) => { kap.classList.toggle("tikli", a); tik.degisti(a); } });
+  kutu.setAttribute("aria-label", `Kontrol edildi: ${i.aciklama || paraKesin(i.toplam)}`);
+  kap.append(kutu, satir_);
+  return kap;
 }
 
 export async function ciz() {
@@ -133,7 +194,7 @@ export async function ciz() {
       h("div", { class: "karsilama" }, h("h2", {}, "Şirket Kartı")),
       yaz && h("button", { class: "dugme ekle kucuk", type: "button", onclick: () => kartFormu(null) }, ikon("arti", 16), "Yeni kart")),
     liste.length > 0 && kart(h("label", { class: "alan" }, h("span", {}, "Kart seçiniz"),
-      h("select", { class: "girdi kart-sec", "aria-label": "Kart seçiniz", onchange: (e) => { durum.secili = e.target.value; yenile(); } },
+      h("select", { class: "girdi kart-sec", "aria-label": "Kart seçiniz", onchange: (e) => { durum.secili = e.target.value; durum.tikler.clear(); yenile(); } },
         liste.map((x) => h("option", { value: x.id, selected: x.id === durum.secili }, x.isim))),
       k && h("span", { class: "soluk kart-sec-not" }, `${k.isim.length > 22 ? `${k.isim} · ` : ""}${k.islemler.length} işlem`)),
     // Seyrek kullanılan kart işlemleri kapalı durur: son işlemler ekranda yukarıda kalır
@@ -166,12 +227,32 @@ export async function ciz() {
 
   // Arama yazılırken ekran baştan çizilmez (odak kaybolmasın): yalnızca sonuç alanı yenilenir.
   const sonucKap = h("div", { class: "form" });
+  // Kontrol şeridi: kaydırınca üstte sabit kalır; tikli kayıtların (kartın tamamında) ve listedeki tiksizlerin toplamı.
+  const tikCubugu = h("div", { class: "sk-tik-cubugu", role: "status" });
+  let listedekiler = [];
+  const topla = (l, odeme) => l.reduce((t, i) => t + (i.odeme === odeme ? i.toplam : 0), 0);
+  const tikYaz = () => {
+    const tikli = k.islemler.filter((i) => durum.tikler.has(tikAnahtari(i)));
+    const tiksiz = listedekiler.filter((i) => !durum.tikler.has(tikAnahtari(i)));
+    tikCubugu.classList.toggle("dolu", tikli.length > 0);
+    tikCubugu.replaceChildren(...[
+      h("div", {},
+        h("p", { class: "sk-tik-ana" }, tikli.length ? `${tikli.length} tikli · ${paraKesin(topla(tikli, false))}` : "Kontrol için satırları tikleyin"),
+        h("p", { class: "satir-alt" }, [topla(tikli, true) ? `Tikli ödeme ${paraKesin(topla(tikli, true))}` : "", `Tiksiz ${tiksiz.length} işlem · ${paraKesin(topla(tiksiz, false))}`].filter(Boolean).join(" · "))),
+      tikli.length > 0 && h("button", { class: "dugme ikincil kucuk", type: "button", onclick: () => { durum.tikler.clear(); yenile(); } }, "Temizle")].filter(Boolean));
+  };
+  const tikli = (x) => ({
+    acik: durum.tikler.has(tikAnahtari(x.i)),
+    degisti: (a) => { if (a) durum.tikler.add(tikAnahtari(x.i)); else durum.tikler.delete(tikAnahtari(x.i)); tikYaz(); },
+  });
   const sonucCiz = () => {
     const satirlar = suz();
+    listedekiler = satirlar.map((x) => x.i);
+    tikYaz();
     sonucKap.replaceChildren(
       h("p", { class: "soluk ozet-satir" }, `${satirlar.length} işlem`),
       satirlar.length
-        ? sayfalamali(satirlar, gunGruplu(satirlar, (x) => islemSatiri(x, k.id, yaz), (x) => x.i.tarih, (gun) => {
+        ? sayfalamali(satirlar, gunGruplu(satirlar, (x) => islemSatiri(x, k.id, yaz, x.i.id ? tikli(x) : null), (x) => x.i.tarih, (gun) => {
           const b = gun.reduce((t, x) => t + (x.i.odeme ? 0 : x.i.toplam), 0), o = gun.reduce((t, x) => t + (x.i.odeme ? x.i.toplam : 0), 0);
           return [b ? `Harcama ${para(b)}` : "", o ? `Ödeme ${para(o)}` : ""].filter(Boolean).join(" · ");
         }), 15)
@@ -211,6 +292,7 @@ export async function ciz() {
   sonucCiz();
 
   const aylik = aylikHarcamaSerisi(k.islemler).map((x) => ({ ...x, etiket: ayEtiketi(x.ay) }));
+  const ham = await veri.hamKayit("sirket_karti", k.id);
 
   return h("div", { class: "sayfa" }, h("div", { class: "form" }, ...ust, duzen,
     // Tek özet kartı: kalan borç büyük, toplamlar altında küçük; işlemler hemen arkasından başlar
@@ -221,6 +303,7 @@ export async function ciz() {
         h("div", {}, h("p", { class: "kart-etiket" }, "Toplam harcama"), harcamaYazi),
         h("div", {}, h("p", { class: "kart-etiket" }, "Toplam ödeme"), odemeYazi)),
       aralikNotu, devirNotu),
+    taksitKarti(ham, yaz),
     h("h3", { class: "sk-baslik" }, "Son işlemler"),
     kart(aramaKutusu(durum.arama, (v) => { durum.arama = v; sonucCiz(); }, "Açıklama, tarih, tutar ara"),
       tipKap,
@@ -231,6 +314,7 @@ export async function ciz() {
       // PDF, o an süzülmüş (tarih aralığı, tür, arama) satırları basar; bu yüzden süzgeçlerin hemen altında durur
       h("div", { class: "cikti-grup" },
         ciktiDugmeleri({ dosya: `sirket_karti_${k.isim.replace(/[^\p{L}\p{N}]+/gu, "_")}`, pdf: { yatay: true, altSol: "Şirket Kartı Hesap Ekstresi", uret: (c) => sirketKartiPdf(c, k, suz(), tarihOzeti()) } }))),
+    tikCubugu,
     sonucKap,
     aylik.length > 0 && h("details", { class: "kart sk-detay sk-grafik" }, h("summary", {}, "Aylık harcama grafiği"),
       trendGrafigi(aylik, null, { gelir: "Ödeme", gider: "Harcama", net: "Kalan borç", baslik: "Aylık harcama ve ödeme" }))));
