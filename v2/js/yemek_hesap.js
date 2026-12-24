@@ -48,14 +48,28 @@ export function donemOzeti(yer, bas = "", bit = "") {
   return { gunler, urunler: liste, adet: liste.reduce((t, u) => t + u.adet, 0), tutar: yuvarla(liste.reduce((t, u) => t + u.tutar, 0)) };
 }
 
-// Son ödemenin kapattığı gün ("kapsam"; yazılmamışsa ödeme günü). Hiç ödeme yoksa "".
+// Ödemenin ait olduğu gün: kapattığı gün ("kapsam"; yazılmamışsa ödeme günü).
+const odemeGunu = (o) => o.kapsam || (o.tarih ? isoTarih(o.tarih) : "");
+
+// Son ödemenin kapattığı gün. Hiç ödeme yoksa "".
 export function sonKapsam(yer) {
   let son = "";
   for (const o of yer.odemeler) {
-    const gun = o.kapsam || (o.tarih ? isoTarih(o.tarih) : "");
+    const gun = odemeGunu(o);
     if (gun > son) son = gun;
   }
   return son;
+}
+
+// Seçili aralıktaki yemek tutarı ve o günleri kapatan ödemeler; devreden: aralık başlamadan önceki kalan borç (+ borç, - fazla ödeme).
+export function aralikToplami(yer, bas = "", bit = "") {
+  const icinde = (gun) => (!bas && !bit) || (gun !== "" && (!bas || gun >= bas) && (!bit || gun <= bit));
+  const topla = (liste) => yuvarla(liste.reduce((t, x) => t + x.tutar, 0));
+  return {
+    tutar: donemOzeti(yer, bas, bit).tutar,
+    odenen: topla(yer.odemeler.filter((o) => icinde(odemeGunu(o)))),
+    devreden: bas ? yuvarla(topla(yer.gunler.filter((g) => g.gun < bas)) - topla(yer.odemeler.filter((o) => odemeGunu(o) < bas))) : 0,
+  };
 }
 
 // Varsayılan dönem başı: son ödemenin kapattığı günden sonraki gün; hiç ödeme yoksa "" (ilk kayıttan itibaren).

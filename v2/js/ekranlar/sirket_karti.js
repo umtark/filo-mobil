@@ -4,14 +4,14 @@ import { h, ikon, kart, segment, aramaKutusu, bosDurum, gunGruplu, sayfalamali, 
 import * as veri from "../veri.js";
 import { yurumeBakiyeleri } from "../hesap.js";
 import { formAc, onayAc } from "../form.js";
-import { yapistirCoz, aylikHarcamaSerisi, islemSuz, sonHesapKapanisi } from "../sirket_karti_hesap.js";
+import { yapistirCoz, aylikHarcamaSerisi, islemSuz, sonHesapKapanisi, donemBaslangici, aralikToplami } from "../sirket_karti_hesap.js";
 import { trendGrafigi, gecisliTutar, tl0 } from "../grafik.js";
 import { ciktiDugmeleri } from "../cikti.js";
 import { sirketKartiPdf } from "../cikti_muhasebe.js";
 import { ayEtiketi } from "../ozet.js";
 import { para, paraKesin, tarihYaz, sirala, isoTarih } from "../bicim.js";
 
-// Tarih aralığı kart seçilince (sekme her açıldığında) son hesap kapanışından itibaren otomatik gelir, bitiş sınırsızdır; kullanıcı istediği gibi değiştirebilir.
+// Tarih aralığı kart seçilince (sekme her açıldığında) son hesap kapanışının ertesinden otomatik gelir, bitiş sınırsızdır; kullanıcı istediği gibi değiştirebilir.
 // otoKart: otomatik aralığın uygulandığı kart (ekran yenilense de kullanıcının değişikliği ezilmez); otoTarih: uygulanan başlangıç (ISO).
 export const durum = { secili: "", tip: "hepsi", arama: "", bas: "", bit: "", otoKart: "", otoTarih: "" };
 // Sekme yeniden açıldı: aralık bir sonraki çizimde kartın son kapanışına göre yeniden belirlenir.
@@ -152,9 +152,10 @@ export async function ciz() {
   const bakiyeler = yurumeBakiyeleri(k.islemler);
   const tumSatirlar = k.islemler.map((i, sira) => ({ i, kalan: bakiyeler.get(i), sira }))
     .sort((a, b) => (b.i.tarih ? b.i.tarih.getTime() : 0) - (a.i.tarih ? a.i.tarih.getTime() : 0) || b.sira - a.sira);
-  if (durum.otoKart !== k.id) {
-    const kapanis = sonHesapKapanisi(k.islemler);
-    durum.bas = durum.otoTarih = kapanis ? isoTarih(kapanis) : "";
+  const baslangic = donemBaslangici(k.islemler), oto = baslangic ? isoTarih(baslangic) : "";
+  // Kullanıcı tarihe dokunmadıysa aralık yalnızca geriye genişler: kapanışla aynı gün girilen kayıt gizlenmesin
+  if (durum.otoKart !== k.id || (durum.bas === durum.otoTarih && !durum.bit && oto < durum.otoTarih)) {
+    durum.bas = durum.otoTarih = oto;
     durum.bit = "";
     durum.otoKart = k.id;
   }
@@ -177,9 +178,22 @@ export async function ciz() {
   const tarihOzeti = () => (durum.bas && durum.bit ? `${gg(durum.bas)} – ${gg(durum.bit)}` : durum.bas ? `${gg(durum.bas)} ve sonrası` : durum.bit ? `${gg(durum.bit)} ve öncesi` : "Tüm kayıtlar");
   const tarihOzetYazi = h("span", { class: "soluk" }, tarihOzeti());
   const otoNot = h("p", { class: "ipucu" });
-  const notuYaz = () => { otoNot.textContent = durum.otoTarih && durum.bas === durum.otoTarih && !durum.bit ? `Son hesap kapanışından (${gg(durum.otoTarih)}) itibaren otomatik seçildi; değiştirebilirsiniz.` : ""; otoNot.hidden = !otoNot.textContent; };
+  const kapanis = sonHesapKapanisi(k.islemler);
+  const notuYaz = () => { otoNot.textContent = kapanis && durum.otoTarih && durum.bas === durum.otoTarih && !durum.bit ? `Son hesap kapanışına (${gg(isoTarih(kapanis))}) göre otomatik seçildi; değiştirebilirsiniz.` : ""; otoNot.hidden = !otoNot.textContent; };
   notuYaz();
-  const tarihGuncelle = () => { tarihOzetYazi.textContent = tarihOzeti(); notuYaz(); sonucCiz(); };
+  // Özet kartında harcama ve ödeme seçili tarih aralığını, kalan borç tüm kayıtları gösterir
+  const harcamaYazi = h("p", { class: "sk-toplam-tutar kirmizi" }), odemeYazi = h("p", { class: "sk-toplam-tutar yesil" });
+  const aralikNotu = h("p", { class: "ipucu" }), devirNotu = h("p", { class: "ipucu" });
+  const ozetYaz = () => {
+    const t = aralikToplami(k.islemler, durum.bas, durum.bit);
+    gecisliTutar(harcamaYazi, `${k.id}:harcama`, t.harcama, tl0);
+    gecisliTutar(odemeYazi, `${k.id}:odeme`, t.odeme, tl0);
+    aralikNotu.textContent = `Harcama ve ödeme: ${durum.bas || durum.bit ? tarihOzeti() : "tüm kayıtlar"}`;
+    devirNotu.textContent = t.devreden ? `Önceki dönemden devreden ${t.devreden > 0 ? "borç" : "fazla ödeme"}: ${paraKesin(Math.abs(t.devreden))}` : "";
+    devirNotu.hidden = !t.devreden;
+  };
+  ozetYaz();
+  const tarihGuncelle = () => { tarihOzetYazi.textContent = tarihOzeti(); notuYaz(); ozetYaz(); sonucCiz(); };
   const tarihGirdisi = (alan, etiket) => {
     const g = h("input", { class: "girdi", type: "date", value: durum[alan], "aria-label": etiket, onchange: () => { durum[alan] = g.value; tarihGuncelle(); } });
     tarihKutulari.push([alan, g]);
@@ -200,9 +214,9 @@ export async function ciz() {
       h("p", { class: "kart-etiket" }, k.bakiye < -0.005 ? "Güncel kalan borç · Fazla ödeme" : "Güncel kalan borç"),
       gecisliTutar(h("p", { class: "buyuk-sayi" }), `${k.id}:kalan`, k.bakiye, (v) => paraKesin(Math.abs(v)), { farkYaz: paraKesin }),
       h("div", { class: "sk-toplam" },
-        h("div", {}, h("p", { class: "kart-etiket" }, "Toplam harcama"), gecisliTutar(h("p", { class: "sk-toplam-tutar kirmizi" }), `${k.id}:harcama`, k.borc, tl0)),
-        h("div", {}, h("p", { class: "kart-etiket" }, "Toplam ödeme"), gecisliTutar(h("p", { class: "sk-toplam-tutar yesil" }), `${k.id}:odeme`, k.odenen, tl0))),
-      h("p", { class: "ipucu" }, "Tüm kayıtların toplamı · tarihe bağlı değil")),
+        h("div", {}, h("p", { class: "kart-etiket" }, "Toplam harcama"), harcamaYazi),
+        h("div", {}, h("p", { class: "kart-etiket" }, "Toplam ödeme"), odemeYazi)),
+      aralikNotu, devirNotu),
     h("h3", { class: "sk-baslik" }, "Son işlemler"),
     kart(aramaKutusu(durum.arama, (v) => { durum.arama = v; sonucCiz(); }, "Açıklama, tarih, tutar ara"),
       tipKap,

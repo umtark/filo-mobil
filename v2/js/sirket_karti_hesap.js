@@ -20,16 +20,34 @@ const iki = (n) => String(n).padStart(2, "0");
 
 // Hesabın son kapandığı gün: "HESAP KAPATMA" açıklamalı son işlem ya da kalan borcun sıfıra indiği son işlem (hangisi daha yeniyse). Yoksa null.
 // Bakiye, listedeki "Kalan borç" ile aynı sırayla yürütülür (tarih sırası, aynı günde kayıt sırası). islemler: { tarih: Date | null, odeme, toplam, aciklama }
-export function sonHesapKapanisi(islemler) {
+function kapanisBul(islemler) {
   const sirali = islemler.map((i, idx) => ({ i, idx })).filter(({ i }) => i.tarih)
     .sort((a, b) => a.i.tarih - b.i.tarih || a.idx - b.idx);
-  let bakiye = 0, son = null;
+  let bakiye = 0, son = null, sonraAyniGun = false;
   for (const { i } of sirali) {
     bakiye += i.odeme ? -i.toplam : i.toplam;
     const kapatma = aramaNorm(i.aciklama).includes("hesap kapat");
-    if ((kapatma || Math.abs(bakiye) < 0.005) && (!son || i.tarih > son)) son = i.tarih;
+    if (kapatma || Math.abs(bakiye) < 0.005) { son = i.tarih; sonraAyniGun = false; }
+    else if (son && i.tarih.getTime() === son.getTime()) sonraAyniGun = true;
   }
-  return son ? new Date(son) : null;
+  return { son: son ? new Date(son) : null, sonraAyniGun };
+}
+export const sonHesapKapanisi = (islemler) => kapanisBul(islemler).son;
+
+// Açık dönemin ilk günü: kapanışın ertesi günü (kapanış ödemesi döneme girmez). Kapanışla aynı gün sonradan kayıt girildiyse o gün de dahildir. Kapanış yoksa null.
+export function donemBaslangici(islemler) {
+  const { son, sonraAyniGun } = kapanisBul(islemler);
+  if (!son || sonraAyniGun) return son;
+  return new Date(son.getFullYear(), son.getMonth(), son.getDate() + 1);
+}
+
+// Seçili aralıktaki harcama ve ödeme; devreden: aralık başlamadan önceki kalan borç (+ borç, - fazla ödeme).
+export function aralikToplami(islemler, bas = "", bit = "") {
+  const t = { harcama: 0, odeme: 0, devreden: 0 };
+  for (const { i } of islemSuz(islemler.map((x) => ({ i: x })), { bas, bit })) t[i.odeme ? "odeme" : "harcama"] += i.toplam;
+  if (bas) for (const i of islemler) if (!i.tarih || isoTarih(i.tarih) < bas) t.devreden += i.odeme ? -i.toplam : i.toplam;
+  for (const k of Object.keys(t)) t[k] = Math.round(t[k] * 100) / 100;
+  return t;
 }
 
 // Aylık harcama/ödeme serisi (ilk işlemin ayından sonuncuya, aradaki boş aylar dahil). Grafikteki gelir = ödeme, gider = harcama, net = ay sonu kalan borç.

@@ -4,7 +4,7 @@
 import { h, ikon, kart, satir, bosDurum, sayfalamali, detayYenile, panelAc, toast } from "../ui.js";
 import * as veri from "../veri.js";
 import { formAc, onayAc, trTarih } from "../form.js";
-import { yerKaydi, donemOzeti, sonKapsam, varsayilanBaslangic, toplamlar, saglama, gunuYaz, fiyatiUygula } from "../yemek_hesap.js";
+import { yerKaydi, donemOzeti, sonKapsam, varsayilanBaslangic, toplamlar, aralikToplami, saglama, gunuYaz, fiyatiUygula } from "../yemek_hesap.js";
 import { ciktiDugmeleri } from "../cikti.js";
 import { yemekPdf, yemekXlsx } from "../cikti_muhasebe.js";
 import { sayac as tutarSayaci, gecisliTutar, tl0 } from "../grafik.js";
@@ -229,13 +229,16 @@ export async function ciz() {
     h("button", { class: "dugme harcama", type: "button", onclick: () => (yer.urunler.length ? gunPaneli(yer.id, isoTarih(bugun())) : urunFormu(yer, null)) }, yer.urunler.length ? "Yemek ekle" : "Ürün ekle"),
     h("button", { class: "dugme odeme", type: "button", onclick: () => odemeFormu(yer, null, { tutar: donem().tutar || "", kapsam: durum.bit || isoTarih(bugun()) }) }, "Ödeme yap"));
 
+  // Özet kartında yemek ve ödeme seçili dönemi, kalan borç tüm kayıtları gösterir
+  const yemekYazi = h("p", { class: "sk-toplam-tutar kirmizi" }), odemeYazi = h("p", { class: "sk-toplam-tutar yesil" });
+  const aralikNotu = h("p", { class: "ipucu" }), devirNotu = h("p", { class: "ipucu" });
   const ozetKarti = h("section", { class: `kart esn-kpi sk-ozet ${kalanTonu(t.kalan)}` },
     h("p", { class: "kart-etiket" }, t.kalan < -0.005 ? "Güncel kalan borç · Fazla ödeme" : "Güncel kalan borç"),
     gecisliTutar(h("p", { class: "buyuk-sayi" }), `${yer.id}:kalan`, t.kalan, (v) => paraKesin(Math.abs(v)), { farkYaz: paraKesin }),
     h("div", { class: "sk-toplam" },
-      h("div", {}, h("p", { class: "kart-etiket" }, "Toplam yemek"), gecisliTutar(h("p", { class: "sk-toplam-tutar kirmizi" }), `${yer.id}:yemek`, t.tutar, tl0)),
-      h("div", {}, h("p", { class: "kart-etiket" }, "Toplam ödeme"), gecisliTutar(h("p", { class: "sk-toplam-tutar yesil" }), `${yer.id}:odeme`, t.odenen, tl0))),
-    h("p", { class: "ipucu" }, "Tüm kayıtların toplamı · tarihe bağlı değil"));
+      h("div", {}, h("p", { class: "kart-etiket" }, "Toplam yemek"), yemekYazi),
+      h("div", {}, h("p", { class: "kart-etiket" }, "Toplam ödeme"), odemeYazi)),
+    aralikNotu, devirNotu);
 
   // Ürünler ve fiyatlar: dokununca düzenlenir; eklemek yazma yetkisi ister
   const urunKarti = kart(h("div", { class: "kart-baslik" }, h("h3", {}, "Ürünler ve fiyatlar"),
@@ -256,7 +259,15 @@ export async function ciz() {
     otoNot.textContent = son && durum.otoTarih && durum.bas === durum.otoTarih && !durum.bit ? `Son ödemenin kapattığı günden (${gg(son)}) sonrası otomatik seçildi; değiştirebilirsiniz.` : "";
     otoNot.hidden = !otoNot.textContent;
   };
-  const guncelle = () => { aralikYazi.textContent = aralikMetni(); notuYaz(); donemCiz(); };
+  const ozetYaz = () => {
+    const d = aralikToplami(yer, durum.bas, durum.bit);
+    gecisliTutar(yemekYazi, `${yer.id}:yemek`, d.tutar, tl0);
+    gecisliTutar(odemeYazi, `${yer.id}:odeme`, d.odenen, tl0);
+    aralikNotu.textContent = `Yemek ve ödeme: ${durum.bas || durum.bit ? aralikMetni() : "tüm kayıtlar"}`;
+    devirNotu.textContent = d.devreden ? `Önceki dönemden devreden ${d.devreden > 0 ? "borç" : "fazla ödeme"}: ${paraKesin(Math.abs(d.devreden))}` : "";
+    devirNotu.hidden = !d.devreden;
+  };
+  const guncelle = () => { aralikYazi.textContent = aralikMetni(); notuYaz(); ozetYaz(); donemCiz(); };
   const tarihGirdisi = (alan, etiket) => {
     const g = h("input", { class: "girdi", type: "date", value: durum[alan], "aria-label": etiket, onchange: () => { durum[alan] = g.value; guncelle(); } });
     tarihKutulari.push([alan, g]);
@@ -325,6 +336,7 @@ export async function ciz() {
         xlsx: { uret: (c) => yemekXlsx(c, yer, donem(), aralikMetni(), sayi(durum.kesilen) || null) } })),
     donemKap);
   notuYaz();
+  ozetYaz();
   donemCiz();
 
   // Sıra: kalan borç özeti, Döküm (günler + ödemeler), Ürünler ve fiyatlar, en altta Dönem özeti (tarih aralığı, çıktı ve sağlama)

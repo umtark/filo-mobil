@@ -64,11 +64,15 @@ export function gecisliTutar(el, anahtar, hedef, yaz, { farkYaz } = {}) {
   const onceki = gorunenTutarlar.get(anahtar);
   if (onceki === undefined || Math.abs(hedef - onceki) < 0.005 || hareketAzaltildi()) {
     gorunenTutarlar.set(anahtar, hedef);
+    el._hedef = hedef;
+    el._sayacNo = (el._sayacNo || 0) + 1;   // süren sayım varsa durdur
     el.textContent = yaz(hedef);
     return el;
   }
   el.textContent = yaz(onceki);
+  el._hedef = hedef;
   panelKapaninca(el, () => gorununce(el, () => {
+    if (el._hedef !== hedef) return;   // beklerken tutar yeniden değişti
     const fark = hedef - onceki;
     el.classList.add("tutar-degisti", fark > 0 ? "artti" : "azaldi");
     if (farkYaz) el.dataset.fark = (fark > 0 ? "+" : "−") + farkYaz(Math.abs(fark));
