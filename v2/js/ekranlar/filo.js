@@ -235,7 +235,7 @@ function aracDetay(a) {
     genelBilgiler(a),
     (a.sofor || a.ekSoforler.length > 0) && soforKarti(a),
     kart(h("h3", {}, mb("tab_muayene__sigor")), a.belgeler.length
-      ? h("div", { class: "liste" }, a.belgeler.map((b) => satir({ baslik: b.ad, alt: `${b.bakim ? "Sonraki: " : "Bitiş: "}${tarihYaz(b.son)}`, sag: kalanYaz(b.gun), ton: belgeTonu(b.seviye) })))
+      ? h("div", { class: "liste belge-liste" }, a.belgeler.map((b) => satir({ baslik: b.ad, alt: `${b.bakim ? "Sonraki: " : "Bitiş: "}${tarihYaz(b.son)}`, sag: kalanYaz(b.gun), ton: belgeTonu(b.seviye) })))
       : bosDurum("Belge tarihi girilmemiş.")),
     evrakKarti(a, "arac"),
     a.sofor && evrakKarti(a, "sofor"),
