@@ -5,7 +5,7 @@ import * as veri from "../veri.js";
 import { yurumeBakiyeleri } from "../hesap.js";
 import { formAc, onayAc } from "../form.js";
 import { yapistirCoz, aylikHarcamaSerisi, islemSuz, sonHesapKapanisi } from "../sirket_karti_hesap.js";
-import { trendGrafigi } from "../grafik.js";
+import { trendGrafigi, gecisliTutar, tl0 } from "../grafik.js";
 import { ciktiDugmeleri } from "../cikti.js";
 import { sirketKartiPdf } from "../cikti_muhasebe.js";
 import { ayEtiketi } from "../ozet.js";
@@ -198,10 +198,10 @@ export async function ciz() {
     // Tek özet kartı: kalan borç büyük, toplamlar altında küçük; işlemler hemen arkasından başlar
     h("section", { class: `kart esn-kpi sk-ozet ${kalanTonu(k.bakiye)}` },
       h("p", { class: "kart-etiket" }, k.bakiye < -0.005 ? "Güncel kalan borç · Fazla ödeme" : "Güncel kalan borç"),
-      h("p", { class: "buyuk-sayi" }, paraKesin(Math.abs(k.bakiye))),
+      gecisliTutar(h("p", { class: "buyuk-sayi" }), `${k.id}:kalan`, k.bakiye, (v) => paraKesin(Math.abs(v)), { farkYaz: paraKesin }),
       h("div", { class: "sk-toplam" },
-        h("div", {}, h("p", { class: "kart-etiket" }, "Toplam harcama"), h("p", { class: "sk-toplam-tutar kirmizi" }, para(Math.round(k.borc)))),
-        h("div", {}, h("p", { class: "kart-etiket" }, "Toplam ödeme"), h("p", { class: "sk-toplam-tutar yesil" }, para(Math.round(k.odenen)))))),
+        h("div", {}, h("p", { class: "kart-etiket" }, "Toplam harcama"), gecisliTutar(h("p", { class: "sk-toplam-tutar kirmizi" }), `${k.id}:harcama`, k.borc, tl0)),
+        h("div", {}, h("p", { class: "kart-etiket" }, "Toplam ödeme"), gecisliTutar(h("p", { class: "sk-toplam-tutar yesil" }), `${k.id}:odeme`, k.odenen, tl0)))),
     h("h3", { class: "sk-baslik" }, "Son işlemler"),
     kart(aramaKutusu(durum.arama, (v) => { durum.arama = v; sonucCiz(); }, "Açıklama, tarih, tutar ara"),
       tipKap,

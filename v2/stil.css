@@ -469,6 +469,13 @@ select.girdi.kart-sec { text-overflow: ellipsis; }   /* 16 px kalır (daha küç
 .sk-ozet .buyuk-sayi { font-size: 26px; }
 .sk-toplam { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--cizgi); }
 .sk-toplam-tutar { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* Tutar değişimi (grafik.js gecisliTutar): rakam kısaca büyür, büyük rakamın yanında fark etiketi belirip solar */
+.tutar-degisti { transform-origin: left center; animation: tutar-vurgu .9s cubic-bezier(.22, 1, .36, 1); }
+.tutar-degisti[data-fark]::after { content: attr(data-fark); display: inline-block; margin-inline-start: 8px; font-size: 14px; letter-spacing: 0; white-space: nowrap; vertical-align: middle; animation: tutar-fark 2.8s cubic-bezier(.22, 1, .36, 1) both; }
+.tutar-degisti.artti[data-fark]::after { color: var(--kirmizi); }
+.tutar-degisti.azaldi[data-fark]::after { color: var(--yesil); }
+@keyframes tutar-vurgu { 25% { transform: scale(1.1); } }
+@keyframes tutar-fark { 0% { opacity: 0; transform: translate3d(0, 10px, 0); } 12%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate3d(0, -8px, 0); } }
 .sk-baslik { margin: 4px 0 0; font-size: 17px; font-weight: 600; }
 /* Katlanır bölümler (kart işlemleri, tarih aralığı, grafik): kapalıyken tek satır, işlemleri aşağı itmez */
 .sk-detay > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; font-size: 14px; font-weight: 600; color: var(--yazi); }

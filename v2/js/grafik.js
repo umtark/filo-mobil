@@ -48,6 +48,37 @@ export function sayac(el, hedef, yaz, { sure = 1500 } = {}) {
     requestAnimationFrame(adim);
   });
 }
+// Kayıttan sonra ekran baştan çizildiği için tutarın ekranda görünen son değeri burada tutulur; yeni öğe oradan hedefe sayar.
+const gorunenTutarlar = new Map();
+
+// Kayıt paneli açıkken sayım başlamaz (değişim panelin arkasında olup bitmesin). Ekrana hiç eklenmeyen öğe bir süre sonra bırakılır.
+function panelKapaninca(el, calistir, bos = 0) {
+  setTimeout(() => {
+    if (el.isConnected && !document.querySelector(".arka")) return calistir();
+    if (el.isConnected || bos < 20) panelKapaninca(el, calistir, el.isConnected ? 0 : bos + 1);
+  }, 300);
+}
+
+// Tutar değiştiyse eskisinden yenisine sayar ve kısa süre büyür; farkYaz verilirse yanında "+250,00 ₺" etiketi belirir.
+export function gecisliTutar(el, anahtar, hedef, yaz, { farkYaz } = {}) {
+  const onceki = gorunenTutarlar.get(anahtar);
+  if (onceki === undefined || Math.abs(hedef - onceki) < 0.005 || hareketAzaltildi()) {
+    gorunenTutarlar.set(anahtar, hedef);
+    el.textContent = yaz(hedef);
+    return el;
+  }
+  el.textContent = yaz(onceki);
+  panelKapaninca(el, () => gorununce(el, () => {
+    const fark = hedef - onceki;
+    el.classList.add("tutar-degisti", fark > 0 ? "artti" : "azaldi");
+    if (farkYaz) el.dataset.fark = (fark > 0 ? "+" : "−") + farkYaz(Math.abs(fark));
+    setTimeout(() => { el.classList.remove("tutar-degisti", "artti", "azaldi"); delete el.dataset.fark; }, 2800);
+    el._son = onceki;
+    sayac(el, hedef, (v) => { if (el.isConnected) gorunenTutarlar.set(anahtar, v); return yaz(v); }, { sure: 1200 });
+  }));
+  return el;
+}
+
 export const tl0 = (v) => para(Math.round(v));
 export const paraSayaci = (el, hedef) => sayac(el, hedef, (v) => tl0(v));
 export const adetSayaci = (el, hedef, ek = "") => sayac(el, hedef, (v) => `${sayiYaz(Math.round(v))}${ek}`, { sure: 1200 });

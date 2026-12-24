@@ -7,7 +7,8 @@ import { formAc, onayAc, trTarih } from "../form.js";
 import { yerKaydi, donemOzeti, sonKapsam, varsayilanBaslangic, toplamlar, saglama, gunuYaz, fiyatiUygula } from "../yemek_hesap.js";
 import { ciktiDugmeleri } from "../cikti.js";
 import { yemekPdf, yemekXlsx } from "../cikti_muhasebe.js";
-import { para, paraKesin, sayi, bugun, isoTarih, tarihCoz, sirala } from "../bicim.js";
+import { sayac as tutarSayaci, gecisliTutar, tl0 } from "../grafik.js";
+import { paraKesin, sayi, bugun, isoTarih, tarihCoz, sirala } from "../bicim.js";
 
 // otoYer: otomatik dönemin uygulandığı yer (ekran yenilense de kullanıcının seçtiği tarih ezilmez); otoTarih: uygulanan başlangıç.
 export const durum = { secili: "", bas: "", bit: "", otoYer: "", otoTarih: "", kesilen: "" };
@@ -117,6 +118,7 @@ async function gunPaneli(yerId, iso) {
   const tarih = h("input", { class: "girdi", type: "date", value: iso, "aria-label": "Gün" });
   const sayaclar = new Map(yer.urunler.map((u) => [u.id, sayac(0, ozetle)]));
   const ozet = h("p", { class: "soluk" });
+  const ozetTutar = h("span");
   const hata = h("p", { class: "hata-metin", role: "alert", hidden: true });
   const kaydet = h("button", { class: "dugme birincil genis", type: "submit" }, "Kaydet");
   const sil = h("button", { class: "dugme tehlike genis", type: "button", hidden: true, onclick: () => adetleriYaz(true) }, "Bu günü sil");
@@ -126,7 +128,9 @@ async function gunPaneli(yerId, iso) {
   function ozetle() {
     const adet = yer.urunler.reduce((t, u) => t + sayaclar.get(u.id).deger(), 0);
     const tutar = yer.urunler.reduce((t, u) => t + sayaclar.get(u.id).deger() * fiyatOf(u), 0);
-    ozet.textContent = adet ? `Toplam ${adet} adet · ${paraKesin(tutar)}` : "Bu güne adet girilmedi";
+    if (!adet) { ozetTutar._son = 0; ozet.textContent = "Bu güne adet girilmedi"; return; }
+    ozet.replaceChildren(`Toplam ${adet} adet · `, ozetTutar);
+    tutarSayaci(ozetTutar, tutar, paraKesin, { sure: 450 });
   }
   function doldur() {
     for (const u of yer.urunler) { const m = mevcut()[u.id]; sayaclar.get(u.id).yaz(m ? Math.round(sayi(m.adet)) : 0); }
@@ -227,10 +231,10 @@ export async function ciz() {
 
   const ozetKarti = h("section", { class: `kart esn-kpi sk-ozet ${kalanTonu(t.kalan)}` },
     h("p", { class: "kart-etiket" }, t.kalan < -0.005 ? "Güncel kalan borç · Fazla ödeme" : "Güncel kalan borç"),
-    h("p", { class: "buyuk-sayi" }, paraKesin(Math.abs(t.kalan))),
+    gecisliTutar(h("p", { class: "buyuk-sayi" }), `${yer.id}:kalan`, t.kalan, (v) => paraKesin(Math.abs(v)), { farkYaz: paraKesin }),
     h("div", { class: "sk-toplam" },
-      h("div", {}, h("p", { class: "kart-etiket" }, "Toplam yemek"), h("p", { class: "sk-toplam-tutar kirmizi" }, para(Math.round(t.tutar)))),
-      h("div", {}, h("p", { class: "kart-etiket" }, "Toplam ödeme"), h("p", { class: "sk-toplam-tutar yesil" }, para(Math.round(t.odenen))))));
+      h("div", {}, h("p", { class: "kart-etiket" }, "Toplam yemek"), gecisliTutar(h("p", { class: "sk-toplam-tutar kirmizi" }), `${yer.id}:yemek`, t.tutar, tl0)),
+      h("div", {}, h("p", { class: "kart-etiket" }, "Toplam ödeme"), gecisliTutar(h("p", { class: "sk-toplam-tutar yesil" }), `${yer.id}:odeme`, t.odenen, tl0))));
 
   // Ürünler ve fiyatlar: dokununca düzenlenir; eklemek yazma yetkisi ister
   const urunKarti = kart(h("div", { class: "kart-baslik" }, h("h3", {}, "Ürünler ve fiyatlar"),
