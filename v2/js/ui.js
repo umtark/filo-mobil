@@ -17,7 +17,7 @@ export function h(etiket, ozellikler, ...cocuklar) {
 }
 
 // Uygulama genelindeki telif satırı (masaüstü ve PDF alt bilgisiyle aynı kural): yapım yılı, sonraki yıllarda "yapım yılı - bu yıl".
-const YAPIM_YILI = 2026;
+const YAPIM_YILI = 2019;
 export function telif() {
   const yil = new Date().getFullYear();
   return h("footer", { class: "telif" }, `© ${yil <= YAPIM_YILI ? YAPIM_YILI : `${YAPIM_YILI} - ${yil}`} Ümit Arik`);
