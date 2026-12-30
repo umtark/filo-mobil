@@ -489,7 +489,7 @@ const METIN = {
 
 // Masaüstü metinlerinde satır sonu ve sondaki ':' olabilir; başlık ve etiket olarak kullanılırken sadeleştirilir.
 export const metin = (anahtar) => METIN[anahtar];
-export const baslik = (anahtar) => String(METIN[anahtar]).replace(/\s*\n\s*/g, " ");
+export const baslik = (anahtar) => String(METIN[anahtar] ?? anahtar).replace(/\s*\n\s*/g, " ");
 export const etiket = (anahtar) => baslik(anahtar).replace(/:$/, "");
 // Masaüstünde metnin başında emoji ya da sonunda ünlem olabilir; ekranda süs olmadan, düz cümle olarak gösterilir.
 export const duz = (anahtar) => baslik(anahtar).replace(/^[^\p{L}\p{N}]+/u, "").replace(/!+$/, "");
