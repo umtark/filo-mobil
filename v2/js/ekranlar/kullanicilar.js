@@ -14,7 +14,7 @@ const IZINLER = [
 ];
 const ETIKET = Object.fromEntries(IZINLER);
 // "sahip" yalnızca sistemdeki ad; ekranda "Üst Yönetici" görünür. Muhasebeci ve Şoför ünvandır (yetki izinlerle belirlenir).
-const ROL = { sahip: "Üst Yönetici", yonetici: "Yönetici", kullanici: "Personel", muhasebeci: "Muhasebeci", sofor: "Şoför" };
+const ROL = { patron: "Patron", sahip: "Üst Yönetici", yonetici: "Yönetici", kullanici: "Personel", muhasebeci: "Muhasebeci", sofor: "Şoför" };
 const MUHASEBECI_IZIN = ["dashboard", "sirket_karti", "okul", "sirket_evrak", "fatura", "arac", "kiralik", "esnaf", "petrol", "ic_hizmet"];   // Ayarlar dışında hepsi
 
 const ben = () => veri.baglam.uye;
@@ -34,7 +34,7 @@ function formPaneli(uye, yenile) {
   const ad = h("input", { class: "girdi", type: "text", autocapitalize: "words", autocomplete: "off", spellcheck: "false", required: true, maxlength: "30", value: yeni ? "" : uye.ad, "aria-label": "Kullanıcı adı" });
   const parola = h("input", { class: "girdi", type: "password", autocomplete: "new-password", autocapitalize: "none", spellcheck: "false", maxlength: "72", placeholder: yeni ? "" : "Yeni şifre (boşsa değişmez)", "aria-label": "Şifre" });
   // Kullanıcı türü: Kullanıcı (izinleri elle seçilir) · Muhasebeci (hazır izinler) · Şoför (yalnızca Şoför ekranı) · Yönetici (yalnızca üst yönetici atayabilir).
-  const tipOf = (u) => (!u ? "kullanici" : u.rol === "yonetici" ? "yonetici" : u.sofor ? "sofor" : u.unvan === "muhasebeci" ? "muhasebeci" : "kullanici");
+  const tipOf = (u) => (!u ? "kullanici" : u.rol === "patron" ? "patron" : u.rol === "yonetici" ? "yonetici" : u.sofor ? "sofor" : u.unvan === "muhasebeci" ? "muhasebeci" : "kullanici");
   const tipIlk = tipOf(uye);
   let tip = tipIlk;
   const secili = new Set(yeni ? [] : uye.izinler || []);
@@ -57,10 +57,10 @@ function formPaneli(uye, yenile) {
   const tipAlani = h("div", { class: "alan" });
   const izinAlani = h("div", {}, izinKap, salt);
   const tipCiz = () => {
-    izinAlani.hidden = tip === "yonetici" || tip === "sofor";
+    izinAlani.hidden = tip === "yonetici" || tip === "sofor" || tip === "patron";
     soforAlani.hidden = tip !== "sofor";
     bildirimAlani.hidden = tip === "sofor";
-    tipAlani.replaceChildren(h("span", {}, "Kullanıcı türü"), segment([["kullanici", ROL.kullanici], ["muhasebeci", ROL.muhasebeci], ["sofor", ROL.sofor], ...(sahipMi() ? [["yonetici", ROL.yonetici]] : [])], tip, (k) => {
+    tipAlani.replaceChildren(h("span", {}, "Kullanıcı türü"), segment([["patron", ROL.patron], ["kullanici", ROL.kullanici], ["muhasebeci", ROL.muhasebeci], ["sofor", ROL.sofor], ...(sahipMi() ? [["yonetici", ROL.yonetici]] : [])], tip, (k) => {
       tip = k;
       if (k === "muhasebeci") { secili.clear(); MUHASEBECI_IZIN.forEach((x) => secili.add(x)); izinCiz(); }
       tipCiz();
@@ -81,9 +81,10 @@ function formPaneli(uye, yenile) {
   const form = h("form", { class: "form", onsubmit: (e) => {
     e.preventDefault();
     yap(kaydet, mesaj, async () => {
-      const yetkisiz = tip === "yonetici" || tip === "sofor";   // yönetici her şeyi görür; şoförün tek ekranı Şoför'dür
+      const yetkisiz = tip === "yonetici" || tip === "sofor" || tip === "patron";
       const kisi = ad.value.trim();
       await api.rpc("uye_kaydet", {
+        p_rol: tip === "yonetici" ? "yonetici" : tip === "patron" ? "patron" : "kullanici",
         p_isletme: veri.baglam.isletme, p_ad: kisi, p_parola: parola.value, p_rol: tip === "yonetici" ? "yonetici" : "kullanici",
         p_izinler: yetkisiz ? [] : IZINLER.map(([k]) => k).filter((k) => secili.has(k)),
         p_salt_okunur: yetkisiz ? false : salt.deger(), p_eski_ad: yeni ? null : uye.ad,
