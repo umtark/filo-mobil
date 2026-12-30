@@ -271,8 +271,9 @@ body.geri-yukle *, body.geri-yukle *::before, body.geri-yukle *::after { animati
 .cipler.cipler-sar { flex-wrap: wrap; overflow: visible; margin: 0; padding: 2px 0; mask-image: none; -webkit-mask-image: none; }
 .cipler-sar .cip { min-height: 40px; padding: 0 14px; }
 .satir.secili-satir { background: var(--yuzey2); box-shadow: inset 3px 0 0 var(--yesil); }
-.segment { display: flex; padding: 4px; gap: 4px; border-radius: 14px; background: var(--yuzey2); }
-.segment-dugme { flex: 1; min-height: 44px; border: 0; border-radius: 10px; background: none; color: var(--soluk); font-weight: 600; }
+.segment { display: flex; padding: 4px; gap: 4px; border-radius: 14px; background: var(--yuzey2); overflow-x: auto; scrollbar-width: none; }
+.segment::-webkit-scrollbar { display: none; }
+.segment-dugme { flex: 1 0 auto; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: none; color: var(--soluk); font-weight: 600; white-space: nowrap; }
 .segment-dugme.secili { background: var(--yuzey); color: var(--yazi); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
 .arama { display: flex; align-items: center; gap: 8px; padding: 0 14px; min-height: 48px; border-radius: 12px; background: var(--yuzey); border: 1px solid var(--cizgi); color: var(--soluk); }
 .arama:focus-within { border-color: var(--ana); }
