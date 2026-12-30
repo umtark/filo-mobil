@@ -84,7 +84,7 @@ function formPaneli(uye, yenile) {
       const yetkisiz = tip === "yonetici" || tip === "sofor";
       const kisi = ad.value.trim();
       await api.rpc("uye_kaydet", {
-        p_isletme: veri.baglam.isletme, p_ad: kisi, p_parola: parola.value, p_rol: tip === "yonetici" ? "yonetici" : "kullanici",
+        p_isletme: veri.baglam.isletme, p_ad: kisi, p_parola: parola.value, p_rol: tip === "yonetici" ? "yonetici" : tip === "patron" ? "patron" : "kullanici",
         p_izinler: yetkisiz ? [] : IZINLER.map(([k]) => k).filter((k) => secili.has(k)),
         p_salt_okunur: yetkisiz ? false : salt.deger(), p_eski_ad: yeni ? null : uye.ad,
       });
