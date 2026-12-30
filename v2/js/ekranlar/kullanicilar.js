@@ -57,7 +57,7 @@ function formPaneli(uye, yenile) {
   const tipAlani = h("div", { class: "alan" });
   const izinAlani = h("div", {}, izinKap, salt);
   const tipCiz = () => {
-    izinAlani.hidden = tip === "yonetici" || tip === "sofor" || tip === "patron";
+    izinAlani.hidden = tip === "yonetici" || tip === "sofor";
     soforAlani.hidden = tip !== "sofor";
     bildirimAlani.hidden = tip === "sofor";
     tipAlani.replaceChildren(h("span", {}, "Kullanıcı türü"), segment([["patron", ROL.patron], ["kullanici", ROL.kullanici], ["muhasebeci", ROL.muhasebeci], ["sofor", ROL.sofor], ...(sahipMi() ? [["yonetici", ROL.yonetici]] : [])], tip, (k) => {
@@ -81,10 +81,9 @@ function formPaneli(uye, yenile) {
   const form = h("form", { class: "form", onsubmit: (e) => {
     e.preventDefault();
     yap(kaydet, mesaj, async () => {
-      const yetkisiz = tip === "yonetici" || tip === "sofor" || tip === "patron";
+      const yetkisiz = tip === "yonetici" || tip === "sofor";
       const kisi = ad.value.trim();
       await api.rpc("uye_kaydet", {
-        p_rol: tip === "yonetici" ? "yonetici" : tip === "patron" ? "patron" : "kullanici",
         p_isletme: veri.baglam.isletme, p_ad: kisi, p_parola: parola.value, p_rol: tip === "yonetici" ? "yonetici" : "kullanici",
         p_izinler: yetkisiz ? [] : IZINLER.map(([k]) => k).filter((k) => secili.has(k)),
         p_salt_okunur: yetkisiz ? false : salt.deger(), p_eski_ad: yeni ? null : uye.ad,
