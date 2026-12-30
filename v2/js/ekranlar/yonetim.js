@@ -120,7 +120,7 @@ function basvuruPaneli(b, yenile) {
     lisans.dugumler, mesaj, onayla, neden, reddet));
 }
 
-const ROL = { sahip: "Üst Yönetici", yonetici: "Yönetici", kullanici: "Personel" };
+const ROL = { patron: "Patron", sahip: "Üst Yönetici", yonetici: "Yönetici", kullanici: "Personel" };
 const uyeSuresi = (u) => sure.uyeSuresi(u.bitis);
 const uyeSuresiDoldu = (u) => sure.uyeSuresiDoldu(u.bitis);
 const yerelSaatIso = (v) => new Date(v).toISOString();
