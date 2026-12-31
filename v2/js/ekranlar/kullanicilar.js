@@ -37,7 +37,8 @@ function formPaneli(uye, yenile) {
   const tipOf = (u) => (!u ? "kullanici" : u.rol === "patron" ? "patron" : u.rol === "yonetici" ? "yonetici" : u.sofor ? "sofor" : u.unvan === "muhasebeci" ? "muhasebeci" : "kullanici");
   const tipIlk = tipOf(uye);
   let tip = tipIlk;
-  const secili = new Set(yeni ? [] : uye.izinler || []);
+  const ilkIzin = [...(yeni ? [] : uye.izinler || [])];
+  const secili = new Set(ilkIzin);
   const izinKap = h("div", { class: "kart" });
   const izinCiz = () => izinKap.replaceChildren(...IZINLER.map(([kod, etiket]) => animOnay({ etiket, isaretli: secili.has(kod), degisti: (a) => { if (a) secili.add(kod); else secili.delete(kod); } })));
   izinCiz();
@@ -61,8 +62,10 @@ function formPaneli(uye, yenile) {
     soforAlani.hidden = tip !== "sofor";
     bildirimAlani.hidden = tip === "sofor";
     tipAlani.replaceChildren(h("span", {}, "Kullanıcı türü"), segment([["patron", ROL.patron], ["kullanici", ROL.kullanici], ["muhasebeci", ROL.muhasebeci], ["sofor", ROL.sofor], ...(sahipMi() ? [["yonetici", ROL.yonetici]] : [])], tip, (k) => {
+      const onceki = tip;
       tip = k;
       if (k === "muhasebeci") { secili.clear(); MUHASEBECI_IZIN.forEach((x) => secili.add(x)); izinCiz(); }
+      else if (onceki === "muhasebeci") { secili.clear(); if (tipIlk !== "muhasebeci") ilkIzin.forEach((x) => secili.add(x)); izinCiz(); }
       tipCiz();
     }));
   };
