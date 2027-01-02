@@ -229,9 +229,9 @@ export async function ciz() {
   const ozet = (u) => {
     if (u.sofor) return ROL.sofor;
     if (u.unvan === "muhasebeci") return ROL.muhasebeci + (u.salt_okunur ? " · yalnızca görüntüleme" : "") + (u.bildirim_al ? " · bildirim açık" : "");
-    if (u.rol !== "kullanici") return ROL[u.rol] || u.rol;
+    if (u.rol !== "kullanici" && u.rol !== "patron") return ROL[u.rol] || u.rol;   // patron da kullanıcı gibi izinli sekmeleriyle yazılır
     const izin = (u.izinler || []).map((m) => ETIKET[m] || m).join(", ") || "İzin yok";
-    return (u.salt_okunur ? `${izin} · yalnızca görüntüleme` : izin) + (u.bildirim_al ? " · bildirim açık" : "");
+    return (u.rol === "patron" ? `${ROL.patron} · ` : "") + (u.salt_okunur ? `${izin} · yalnızca görüntüleme` : izin) + (u.bildirim_al ? " · bildirim açık" : "");
   };
   kap.append(...[
     kart(h("button", { class: "dugme ekle genis", onclick: () => formPaneli(null, yenile) }, ikon("arti", 18), duz("kullanici_ekle"))),

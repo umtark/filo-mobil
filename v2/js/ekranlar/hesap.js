@@ -10,7 +10,7 @@ import * as profil from "../profil.js";
 import { tarihCoz, tarihYaz } from "../bicim.js";
 
 const ROL = { patron: "Patron", sahip: "Üst Yönetici", yonetici: "Yönetici", kullanici: "Personel" };
-const MODUL = { okul: baslik("menu_okul_servis"), sirket_evrak: baslik("menu_sirket_evrak"), fatura: baslik("menu_fatura"), arac: baslik("menu_arac"), esnaf: baslik("menu_esnaf"), petrol: baslik("menu_petrol"), ic_hizmet: baslik("menu_ic_hizmet") };
+const MODUL = { dashboard: baslik("menu_dashboard"), sirket_karti: "Şirket Kartı", okul: baslik("menu_okul_servis"), sirket_evrak: baslik("menu_sirket_evrak"), fatura: baslik("menu_fatura"), arac: baslik("menu_arac"), kiralik: baslik("menu_kiralik"), esnaf: baslik("menu_esnaf"), petrol: baslik("menu_petrol"), ic_hizmet: baslik("menu_ic_hizmet"), ayarlar: baslik("menu_ayarlar") };
 
 export async function ciz({ cikis, yenile }) {
   const u = veri.baglam.uye;
